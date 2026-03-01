@@ -1,0 +1,31 @@
+# Firebase - sensitive config files
+lib/firebase_options.dart
+ios/Runner/GoogleService-Info.plist
+google-services.json
+
+# Google OAuth credentials
+ios/Runner/Info.plist
+
+# Environment / secrets
+.env
+*.env
+secrets/
+
+# Xcode
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+*.xcworkspace/xcuserdata/
+
+# Flutter/Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+*.g.dart
+*.freezed.dart
+
+# macOS
+.DS_Store
