@@ -66,6 +66,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         email: user.email ?? '',
         photoUrl: user.photoURL,
       ));
+      print('AUTH SUCCESS: ${user.email} | UID: ${user.uid}');
     } catch (e) {
       emit(AuthError('Sign-in failed. Please try again.\n$e'));
     }
@@ -78,4 +79,5 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     await _firebaseAuth.signOut();
     emit(AuthUnauthenticated());
   }
+  
 }
