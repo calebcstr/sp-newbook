@@ -83,6 +83,24 @@ class NotebookRepository {
     await batch.commit();
   }
 
+  /// Delete all notebooks and their pages for a given user.
+  Future<void> deleteAllUserNotebooks(String userId) async {
+    final query = await _col.where('userId', isEqualTo: userId).get();
+    final batch = _db.batch();
+
+    for (final notebookDoc in query.docs) {
+      final pagesSnap = await notebookDoc.reference
+          .collection(pagesCollection)
+          .get();
+      for (final pageDoc in pagesSnap.docs) {
+        batch.delete(pageDoc.reference);
+      }
+      batch.delete(notebookDoc.reference);
+    }
+
+    await batch.commit();
+  }
+
   /// Simple connectivity check used before attempting Firestore writes.
   ///
   /// Returns `true` when we can resolve a well-known host, otherwise `false`.

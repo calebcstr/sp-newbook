@@ -6,6 +6,8 @@ import '../../../notebook/bloc/notebook_bloc.dart';
 import '../../../../data/models/notebook_model.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../notebook/screen/notebook_editor_screen.dart';
+import '../../../document/screen/documents_panel.dart';
+import '../../../../data/repositories/notebook_repository.dart';
 
 // ── Theme Colors ──────────────────────────────────────────────────────────────
 const _kMaroon = Color(0xFF7B1A1A);
@@ -59,7 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       return switch (_section) {
                         _Section.notebooks => _NotebooksPanel(
                             state: state, userId: widget.user.userId),
-                        _Section.documents => _DocumentsPanel(),
+                        _Section.documents => DocumentsPanel(userId: widget.user.userId),
                         _Section.starred =>
                           _StarredPanel(state: state),
                       };
@@ -90,6 +92,8 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final notebookRepository = NotebookRepository();
+
     return Container(
       width: 200,
       color: _kOlive,
@@ -167,6 +171,64 @@ class _Sidebar extends StatelessWidget {
           ),
 
           const Spacer(),
+
+          // Danger area: delete all notebooks
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.redAccent,
+              ),
+              icon: const Icon(Icons.delete_forever_rounded),
+              label: const Text(
+                'Clear all data',
+                style: TextStyle(fontSize: 12),
+              ),
+              onPressed: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    backgroundColor: _kMaroonDark,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    title: const Text(
+                      'Delete all notebooks?',
+                      style: TextStyle(
+                          color: _kCream, fontWeight: FontWeight.w700),
+                    ),
+                    content: const Text(
+                      'This will permanently delete all your notebooks and their pages. '
+                      'This action cannot be undone.',
+                      style: TextStyle(color: _kCreamy, fontSize: 13),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancel',
+                            style: TextStyle(color: _kCreamy)),
+                      ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.redAccent,
+                          foregroundColor: _kCream,
+                        ),
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Delete all'),
+                      ),
+                    ],
+                  ),
+                );
+
+                if (confirm == true) {
+                  await notebookRepository.deleteAllUserNotebooks(user.userId);
+                  // Refresh notebooks list in UI
+                  context
+                      .read<NotebookBloc>()
+                      .add(NotebookLoadRequested(user.userId));
+                }
+              },
+            ),
+          ),
 
           // Sign out
           Padding(
@@ -613,35 +675,6 @@ class _AddCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-// ── Documents Panel (placeholder) ─────────────────────────────────────────────
-
-class _DocumentsPanel extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(24, 24, 24, 8),
-          child: Text('Documents',
-              style: TextStyle(
-                  color: _kCream, fontSize: 28, fontWeight: FontWeight.w800)),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Divider(color: _kGold.withOpacity(0.6), height: 1),
-        ),
-        const Expanded(
-          child: Center(
-            child: Text('Document module coming soon.',
-                style: TextStyle(color: _kCreamy)),
-          ),
-        ),
-      ],
     );
   }
 }

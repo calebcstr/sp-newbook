@@ -27,6 +27,9 @@ class NotebookEditorScreen extends StatefulWidget {
 class _NotebookEditorScreenState extends State<NotebookEditorScreen> {
   final _repository = NotebookRepository();
   late PainterController _controller;
+  // Repaint key targets the page content so exports/PNG snapshots use
+  // exactly the same coordinate space as what the user sees, regardless
+  // of device orientation.
   final _repaintKey = GlobalKey();
 
   int _currentPage = 0;
@@ -70,7 +73,9 @@ class _NotebookEditorScreenState extends State<NotebookEditorScreen> {
         text: const TextSettings(
           textStyle: TextStyle(fontSize: 18, color: Colors.black),
         ),
-        scale: const ScaleSettings(enabled: true, minScale: 1, maxScale: 5),
+  // We handle zooming at the page level with InteractiveViewer, so
+  // internal painter scaling is disabled.
+  scale: const ScaleSettings(enabled: false, minScale: 1, maxScale: 1),
       ),
     );
     _controller.addListener(_onCanvasChanged);
@@ -337,7 +342,8 @@ class _NotebookEditorScreenState extends State<NotebookEditorScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+  // Outer background (excess space around the page)
+  backgroundColor: const Color(0xFFEEEEEE),
       body: Stack(
         children: [
           // ── Canvas with ruled lines ──────────────────────────────────────
@@ -345,28 +351,64 @@ class _NotebookEditorScreenState extends State<NotebookEditorScreen> {
             children: [
               // Maroon app bar
               _buildAppBar(),
-              // Canvas
+              // Canvas (page stays fixed ratio; outer grey is excess space)
               Expanded(
-                child: RepaintBoundary(
-                  key: _repaintKey,
-                  child: Stack(
-                    children: [
-                      // Ruled lines background
-                      CustomPaint(
-                        painter: _RuledLinePainter(),
-                        child: const SizedBox.expand(),
-                      ),
-                      // Previously saved page image (if any)
-                      if (_backgroundImage != null)
-                        CustomPaint(
-                          painter: _ImagePainter(_backgroundImage!),
-                          child: const SizedBox.expand(),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                      // Keep a fixed "page" aspect ratio so rotating between
+                      // portrait and landscape does not stretch the notebook,
+                      // it just reveals more margin around it.
+                      const pageAspectRatio = 3 / 4; // width / height
+
+                      final maxHeight = constraints.maxHeight;
+
+                      // Fix the page height to the available height so that
+                      // portrait and landscape use the same logical page
+                      // dimensions; width may overflow horizontally and is
+                      // handled via panning in InteractiveViewer.
+                      double pageHeight = maxHeight;
+                      double pageWidth = pageHeight * pageAspectRatio;
+
+                      return Center(
+                        child: InteractiveViewer(
+                          minScale: 1.0,
+                          maxScale: 5.0,
+                          boundaryMargin: const EdgeInsets.all(200),
+                          panEnabled: true,
+                          child: RepaintBoundary(
+                            key: _repaintKey,
+                            child: SizedBox(
+                              width: pageWidth,
+                              height: pageHeight,
+                              child: Stack(
+                                children: [
+                                  // Page background
+                                  Positioned.fill(
+                                    child: Container(color: Colors.white),
+                                  ),
+                                  // Ruled lines background
+                                  Positioned.fill(
+                                    child: CustomPaint(
+                                      painter: _RuledLinePainter(),
+                                    ),
+                                  ),
+                                  // Previously saved page image (if any)
+                                  if (_backgroundImage != null)
+                                    Positioned.fill(
+                                      child: CustomPaint(
+                                        painter: _ImagePainter(_backgroundImage!),
+                                      ),
+                                    ),
+                                  // Painter canvas (no internal scaling; follows parent zoom)
+                                  FlutterPainter(controller: _controller),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                      // Painter canvas
-                      FlutterPainter(controller: _controller),
-                    ],
+                      );
+                    },
                   ),
-                ),
               ),
               // Page navigation bar
               _buildPageBar(),
@@ -503,6 +545,14 @@ class _NotebookEditorScreenState extends State<NotebookEditorScreen> {
             icon: Icons.edit_rounded,
             isActive: _activeTool == _Tool.pen,
             onTap: () => _setTool(_Tool.pen),
+          ),
+          const SizedBox(width: 16),
+
+          // Eraser tool
+          _ToolbarIcon(
+            icon: Icons.phonelink_erase_rounded,
+            isActive: _activeTool == _Tool.eraser,
+            onTap: () => _setTool(_Tool.eraser),
           ),
           const SizedBox(width: 16),
 
