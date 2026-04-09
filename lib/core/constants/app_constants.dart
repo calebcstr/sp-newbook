@@ -6,15 +6,6 @@ const String notebooksCollection = 'notebooks';
 const String documentsCollection = 'documents';
 const String pagesCollection = 'pages';
 
-// --- Google API Scopes ---
-const List<String> googleScopes = [
-  'https://www.googleapis.com/auth/classroom.courses.readonly',
-  'https://www.googleapis.com/auth/classroom.courseworkmaterials.readonly',
-  'email',
-  'profile',
-  'openid',
-];
-
 // --- Auto-save delay ---
 const Duration autoSaveDuration = Duration(seconds: 2);
 

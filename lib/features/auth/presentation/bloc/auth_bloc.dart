@@ -1,7 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import '../../../../core/constants/app_constants.dart';
+import '../../../../core/services/google_sign_in_instance.dart';
 
 part 'auth_event.dart';
 part 'auth_state.dart';
@@ -14,8 +14,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     FirebaseAuth? firebaseAuth,
     GoogleSignIn? googleSignIn,
   })  : _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
-        _googleSignIn = googleSignIn ??
-            GoogleSignIn(scopes: googleScopes),
+        _googleSignIn = googleSignIn ?? sharedGoogleSignIn,
         super(AuthInitial()) {
     on<AuthStarted>(_onAuthStarted);
     on<AuthGoogleSignInRequested>(_onGoogleSignInRequested);

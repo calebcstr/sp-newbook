@@ -9,6 +9,7 @@ import '../../../notebook/screen/notebook_editor_screen.dart';
 import '../../../document/screen/documents_panel.dart';
 import '../../../../data/repositories/notebook_repository.dart';
 
+
 // ── Theme Colors ──────────────────────────────────────────────────────────────
 const _kMaroon = Color(0xFF7B1A1A);
 const _kMaroonDark = Color(0xFF5C1212);
@@ -169,7 +170,6 @@ class _Sidebar extends StatelessWidget {
             onTap: () => onSectionChanged(_Section.starred),
             badge: null,
           ),
-
           const Spacer(),
 
           // Danger area: delete all notebooks
