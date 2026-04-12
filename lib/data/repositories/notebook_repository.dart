@@ -55,6 +55,10 @@ class NotebookRepository {
     });
   }
 
+  Future<void> toggleStar(NotebookModel notebook) async {
+    await _col.doc(notebook.id).update({'isStarred': !notebook.isStarred});
+  }
+
   Future<void> renameNotebook(String id, String newTitle) async {
     await _col.doc(id).update({
       'title': newTitle,
@@ -83,23 +87,23 @@ class NotebookRepository {
     await batch.commit();
   }
 
-  /// Delete all notebooks and their pages for a given user.
-  Future<void> deleteAllUserNotebooks(String userId) async {
-    final query = await _col.where('userId', isEqualTo: userId).get();
-    final batch = _db.batch();
+  // /// Delete all notebooks and their pages for a given user.
+  // Future<void> deleteAllUserNotebooks(String userId) async {
+  //   final query = await _col.where('userId', isEqualTo: userId).get();
+  //   final batch = _db.batch();
 
-    for (final notebookDoc in query.docs) {
-      final pagesSnap = await notebookDoc.reference
-          .collection(pagesCollection)
-          .get();
-      for (final pageDoc in pagesSnap.docs) {
-        batch.delete(pageDoc.reference);
-      }
-      batch.delete(notebookDoc.reference);
-    }
+  //   for (final notebookDoc in query.docs) {
+  //     final pagesSnap = await notebookDoc.reference
+  //         .collection(pagesCollection)
+  //         .get();
+  //     for (final pageDoc in pagesSnap.docs) {
+  //       batch.delete(pageDoc.reference);
+  //     }
+  //     batch.delete(notebookDoc.reference);
+  //   }
 
-    await batch.commit();
-  }
+  //   await batch.commit();
+  // }
 
   /// Simple connectivity check used before attempting Firestore writes.
   ///
@@ -112,6 +116,18 @@ class NotebookRepository {
     } catch (_) {
       return false;
     }
+  }
+
+  // ── Dedup helper for Classroom sync ──────────────────────────────────────
+
+  /// Returns true if a notebook for [courseId] already exists for [userId].
+  Future<bool> existsByCourseId(String userId, String courseId) async {
+    final snap = await _col
+        .where('userId', isEqualTo: userId)
+        .where('courseId', isEqualTo: courseId)
+        .limit(1)
+        .get();
+    return snap.docs.isNotEmpty;
   }
 
   Future<void> saveStrokes(String notebookId, int pageIndex, List<Map<String, dynamic>> strokes) async {

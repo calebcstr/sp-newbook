@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:newbook/core/constants/app_constants.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:hugeicons/hugeicons.dart';
 import '../../../../data/models/document_model.dart';
 import '../bloc/document_bloc.dart';
 import 'document_viewer_screen.dart';
+
 
 const _kMaroon = Color(0xFF7B1A1A);
 const _kMaroonDark = Color(0xFF5C1212);
@@ -40,7 +45,7 @@ class DocumentsPanel extends StatelessWidget {
                   userId: userId),
             DocumentError(:final message) => Center(
                 child: Text(message,
-                    style: const TextStyle(color: _kCream))),
+                    style: GoogleFonts.hedvigLettersSerif(color: _kCream))),
             _ => const SizedBox(),
           };
         },
@@ -67,14 +72,14 @@ class _FolderGridView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(24, 24, 24, 8),
           child: Text(
             'Documents',
-            style: TextStyle(
+            style: GoogleFonts.hedvigLettersSerif( 
               color: _kCream,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
+              fontSize: 35,
+              fontWeight: FontWeight.bold,
             ),
           ),
         ),
@@ -105,6 +110,7 @@ class _FolderGridView extends StatelessWidget {
                     return _FolderCard(
                       name: folder,
                       count: folderCounts[folder] ?? 0,
+                      userId: userId,
                       onTap: () => context
                           .read<DocumentBloc>()
                           .add(DocumentFolderOpened(folder)),
@@ -124,8 +130,8 @@ class _FolderGridView extends StatelessWidget {
           Icon(Icons.folder_outlined,
               size: 64, color: _kGold.withOpacity(0.4)),
           const SizedBox(height: 12),
-          const Text('No folders yet',
-              style: TextStyle(color: _kCreamy, fontSize: 16)),
+          Text('No folders yet',
+              style: GoogleFonts.hedvigLettersSerif(color: _kCreamy, fontSize: 16)),
           const SizedBox(height: 20),
           GestureDetector(
             onTap: () => _showCreateFolderDialog(context),
@@ -135,8 +141,8 @@ class _FolderGridView extends StatelessWidget {
               decoration: BoxDecoration(
                   color: _kGold,
                   borderRadius: BorderRadius.circular(8)),
-              child: const Text('Create Folder',
-                  style: TextStyle(
+              child: Text('Create Folder',
+                  style: GoogleFonts.hedvigLettersSerif(
                       color: _kMaroon, fontWeight: FontWeight.w700)),
             ),
           ),
@@ -153,17 +159,17 @@ class _FolderGridView extends StatelessWidget {
         backgroundColor: _kMaroonDark,
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: const Text('Create a new Folder',
-            style: TextStyle(
+        title: Text('Create a new Folder',
+            style: GoogleFonts.hedvigLettersSerif(
                 color: _kCream, fontWeight: FontWeight.w700)),
         content: TextField(
           controller: controller,
           autofocus: true,
-          style: const TextStyle(color: _kCream),
+          style: GoogleFonts.hedvigLettersSerif(color: _kCream),
           decoration: InputDecoration(
             hintText: 'e.g. CMSC 12',
             hintStyle:
-                TextStyle(color: _kCreamy.withOpacity(0.5)),
+                GoogleFonts.hedvigLettersSerif(color: _kCreamy.withOpacity(0.5)),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
               borderSide:
@@ -178,8 +184,8 @@ class _FolderGridView extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel',
-                style: TextStyle(color: _kCreamy)),
+            child: Text('Cancel',
+                style: GoogleFonts.hedvigLettersSerif(color: _kCreamy)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -235,12 +241,16 @@ class _FolderContentsView extends StatelessWidget {
                     .read<DocumentBloc>()
                     .add(DocumentFolderClosed()),
               ),
-              Text(
-                folderName,
-                style: const TextStyle(
-                  color: _kCream,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
+              //make it so that if the folder name is too long, it will be truncated with an ellipsis
+              Expanded(
+                child: Text(
+                  folderName,
+                  style: GoogleFonts.hedvigLettersSerif(
+                      color: _kCream,
+                      fontSize: 35,
+                      fontWeight: FontWeight.w700),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -306,33 +316,119 @@ class _FolderContentsView extends StatelessWidget {
 class _FolderCard extends StatelessWidget {
   final String name;
   final int count;
+  final String userId;
   final VoidCallback onTap;
 
   const _FolderCard({
     required this.name,
     required this.count,
+    required this.userId,
     required this.onTap,
   });
+
+  void _showOptions(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: _kMaroonDark,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                  color: _kGold.withOpacity(0.4),
+                  borderRadius: BorderRadius.circular(2)),
+            ),
+            const SizedBox(height: 8),
+            _SheetOption(
+              icon: Icons.delete_outline_rounded,
+              label: 'Delete Folder',
+              color: Colors.redAccent,
+              onTap: () {
+                Navigator.pop(ctx);
+                _confirmDeleteFolder(context);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _confirmDeleteFolder(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _kMaroonDark,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12)),
+        title: Text('Delete Folder?',
+            style: GoogleFonts.hedvigLettersSerif(
+                color: _kCream, fontWeight: FontWeight.w700)),
+        content: Text(
+          'This will permanently delete "$name" and all its documents, '
+          'annotations, and files. This cannot be undone.',
+          style: GoogleFonts.hedvigLettersSerif(color: _kCreamy, fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('Cancel',
+                style: GoogleFonts.hedvigLettersSerif(color: _kCreamy)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              context.read<DocumentBloc>().add(
+                    DocumentFolderDeleteRequested(
+                      userId: userId,
+                      folderName: name,
+                    ),
+                  );
+            },
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
+      onLongPress: () => _showOptions(context),
       child: Column(
         children: [
-          Expanded(
-            child: CustomPaint(
-              painter: _FolderPainter(),
-              child: const SizedBox.expand(),
+        Expanded(
+          child: Center(
+            child: HugeIcon(
+              icon: HugeIcons.strokeRoundedFolder01,
+              size: 300, // adjust size depending on horizontal padding and grid spacing to fill card nicely
+              color: _kCream.withOpacity(0.6), // or _kCream depending on your theme
+              
             ),
           ),
+        ),
           const SizedBox(height: 8),
           Text(
             name,
-            style: const TextStyle(
+            style: GoogleFonts.hedvigLettersSerif(
                 color: _kCream,
-                fontSize: 13,
-                fontWeight: FontWeight.w500),
+                fontSize: 20,
+                fontWeight: FontWeight.bold),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -362,18 +458,21 @@ class _DocumentCard extends StatelessWidget {
       onLongPress: () => _showOptions(context),
       child: Column(
         children: [
-          Expanded(
-            child: CustomPaint(
-              painter: _DocumentFilePainter(),
-              child: const SizedBox.expand(),
+        Expanded(
+          child: Center(
+            child: HugeIcon(
+              icon: HugeIcons.strokeRoundedFile01,
+              size: 300, // adjust size as needed
+              color: _kCream.withOpacity(0.6), // or _kCream depending on your theme
             ),
           ),
+        ),
           const SizedBox(height: 8),
           Text(
             document.title,
-            style: const TextStyle(
+            style: GoogleFonts.hedvigLettersSerif(
                 color: _kCream,
-                fontSize: 13,
+                fontSize: 20,
                 fontWeight: FontWeight.w500),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -427,15 +526,54 @@ class _DocumentCard extends StatelessWidget {
               label: 'Delete',
               color: Colors.redAccent,
               onTap: () {
-                context
-                    .read<DocumentBloc>()
-                    .add(DocumentDeleteRequested(document.id));
                 Navigator.pop(ctx);
+                _confirmDelete(context);
               },
             ),
             const SizedBox(height: 8),
           ],
         ),
+      ),
+    );
+  }
+
+  void _confirmDelete(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _kMaroonDark,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12)),
+        title: Text('Delete Document?',
+            style: GoogleFonts.hedvigLettersSerif(
+                color: _kCream, fontWeight: FontWeight.w700)),
+        content: Text(
+          'This will permanently delete "${document.title}", its annotations, '
+          'and the local file. This cannot be undone.',
+          style: GoogleFonts.hedvigLettersSerif(color: _kCreamy, fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('Cancel',
+                style: GoogleFonts.hedvigLettersSerif(color: _kCreamy)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              context
+                  .read<DocumentBloc>()
+                  .add(DocumentDeleteRequested(document));
+            },
+            child: const Text('Delete'),
+          ),
+        ],
       ),
     );
   }
@@ -448,13 +586,13 @@ class _DocumentCard extends StatelessWidget {
         backgroundColor: _kMaroonDark,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12)),
-        title: const Text('Rename Document',
-            style: TextStyle(
+        title: Text('Rename Document',
+            style: GoogleFonts.hedvigLettersSerif(
                 color: _kCream, fontWeight: FontWeight.w700)),
         content: TextField(
           controller: controller,
           autofocus: true,
-          style: const TextStyle(color: _kCream),
+          style: GoogleFonts.hedvigLettersSerif(color: _kCream),
           decoration: InputDecoration(
             enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -468,8 +606,8 @@ class _DocumentCard extends StatelessWidget {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel',
-                  style: TextStyle(color: _kCreamy))),
+              child: Text('Cancel',
+                  style: GoogleFonts.hedvigLettersSerif(color: _kCreamy))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: _kOlive,
@@ -507,7 +645,7 @@ class _AddFolderCard extends StatelessWidget {
       onTap: onTap,
       child: Center(
         child: Icon(Icons.add_circle_outline_rounded,
-            color: _kGold.withOpacity(0.7), size: 48),
+            color: _kGold.withOpacity(0.7), size: 50),
       ),
     );
   }
@@ -550,7 +688,7 @@ class _SheetOption extends StatelessWidget {
       leading: Icon(icon, color: color),
       title: Text(label,
           style:
-              TextStyle(color: color, fontWeight: FontWeight.w500)),
+              GoogleFonts.hedvigLettersSerif(color: color, fontWeight: FontWeight.w500)),
       onTap: onTap,
     );
   }

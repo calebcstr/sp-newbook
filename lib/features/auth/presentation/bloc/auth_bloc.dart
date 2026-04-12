@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../shared/services/sync_preferences_service.dart';
 
 part 'auth_event.dart';
 part 'auth_state.dart';
@@ -9,18 +10,25 @@ part 'auth_state.dart';
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final FirebaseAuth _firebaseAuth;
   final GoogleSignIn _googleSignIn;
+  final SyncPreferencesService _syncPrefs;
 
   AuthBloc({
     FirebaseAuth? firebaseAuth,
     GoogleSignIn? googleSignIn,
+    SyncPreferencesService? syncPrefs,
   })  : _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
         _googleSignIn = googleSignIn ??
             GoogleSignIn(scopes: googleScopes),
+        _syncPrefs = syncPrefs ?? SyncPreferencesService(),
         super(AuthInitial()) {
     on<AuthStarted>(_onAuthStarted);
     on<AuthGoogleSignInRequested>(_onGoogleSignInRequested);
     on<AuthSignOutRequested>(_onSignOutRequested);
   }
+
+  /// Expose the GoogleSignIn instance so the classroom sync module can
+  /// reuse the same signed-in session to call Classroom / Drive APIs.
+  GoogleSignIn get googleSignIn => _googleSignIn;
 
   // ── Check existing session on app start ───────────────────────────────────
   Future<void> _onAuthStarted(
@@ -60,13 +68,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           await _firebaseAuth.signInWithCredential(credential);
       final user = userCredential.user!;
 
+      final hasInitialSync =
+          await _syncPrefs.hasCompletedInitialSync(user.uid);
+
       emit(AuthAuthenticated(
         userId: user.uid,
         displayName: user.displayName ?? 'UPLB Student',
         email: user.email ?? '',
         photoUrl: user.photoURL,
+        isNewUser: !hasInitialSync,
       ));
-      print('AUTH SUCCESS: ${user.email} | UID: ${user.uid}');
     } catch (e) {
       emit(AuthError('Sign-in failed. Please try again.\n$e'));
     }

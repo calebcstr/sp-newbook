@@ -1,5 +1,12 @@
+//import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:google_fonts/google_fonts.dart';  
+import 'package:flutter/cupertino.dart';
+//import 'package:googleapis/firestore/v1.dart';
+import 'package:hugeicons/hugeicons.dart';
+//import 'package:newbook/features/document/bloc/document_bloc.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/screen/login_screen.dart';
 import '../../../notebook/bloc/notebook_bloc.dart';
@@ -8,6 +15,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../notebook/screen/notebook_editor_screen.dart';
 import '../../../document/screen/documents_panel.dart';
 import '../../../../data/repositories/notebook_repository.dart';
+import '../../../classroom_sync/screen/classroom_sync_screen.dart';
 
 // ── Theme Colors ──────────────────────────────────────────────────────────────
 const _kMaroon = Color(0xFF7B1A1A);
@@ -93,10 +101,11 @@ class _Sidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final notebookRepository = NotebookRepository();
+    //final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
 
     return Container(
       width: 200,
-      color: _kOlive,
+      color: _kMaroon,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -104,11 +113,11 @@ class _Sidebar extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
             child: Text(
-              'UPLB NewBook',
-              style: const TextStyle(
+              'NewBook',
+              style: GoogleFonts.hedvigLettersSerif(
                 color: _kCream,
                 fontWeight: FontWeight.w800,
-                fontSize: 16,
+                fontSize: 30,
                 letterSpacing: 0.5,
               ),
             ),
@@ -117,33 +126,33 @@ class _Sidebar extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Text(
               'Welcome back,\n${user.displayName.split(' ').first}',
-              style: const TextStyle(color: _kCreamy, fontSize: 13),
+              style: GoogleFonts.hedvigLettersSerif(color: _kCreamy, fontSize: 20),
             ),
           ),
 
-          // Icons row
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  icon: const Icon(Icons.settings_rounded,
-                      color: _kGold, size: 22),
-                  onPressed: () {},
-                ),
-                const SizedBox(width: 12),
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  icon: const Icon(Icons.account_circle_rounded,
-                      color: _kGold, size: 22),
-                  onPressed: () {},
-                ),
-              ],
-            ),
-          ),
+          // // Icons row
+          // Padding(
+          //   padding: const EdgeInsets.symmetric(horizontal: 16),
+          //   child: Row(
+          //     children: [
+          //       IconButton(
+          //         padding: EdgeInsets.zero,
+          //         constraints: const BoxConstraints(),
+          //         icon: const Icon(Icons.settings_rounded,
+          //             color: _kGold, size: 22),
+          //         onPressed: () {},
+          //       ),
+          //       const SizedBox(width: 12),
+          //       IconButton(
+          //         padding: EdgeInsets.zero,
+          //         constraints: const BoxConstraints(),
+          //         icon: const Icon(Icons.account_circle_rounded,
+          //             color: _kGold, size: 22),
+          //         onPressed: () {},
+          //       ),
+          //     ],
+          //   ),
+          // ),
 
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -172,63 +181,110 @@ class _Sidebar extends StatelessWidget {
 
           const Spacer(),
 
-          // Danger area: delete all notebooks
+          // Sync Google Classroom
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: TextButton.icon(
-              style: TextButton.styleFrom(
-                foregroundColor: Colors.redAccent,
-              ),
-              icon: const Icon(Icons.delete_forever_rounded),
-              label: const Text(
-                'Clear all data',
-                style: TextStyle(fontSize: 12),
-              ),
-              onPressed: () async {
-                final confirm = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    backgroundColor: _kMaroonDark,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                    title: const Text(
-                      'Delete all notebooks?',
-                      style: TextStyle(
-                          color: _kCream, fontWeight: FontWeight.w700),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: GestureDetector(
+              onTap: () {
+                final googleSignIn =
+                    context.read<AuthBloc>().googleSignIn;
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ClassroomSyncScreen(
+                      userId: user.userId,
+                      googleSignIn: googleSignIn,
                     ),
-                    content: const Text(
-                      'This will permanently delete all your notebooks and their pages. '
-                      'This action cannot be undone.',
-                      style: TextStyle(color: _kCreamy, fontSize: 13),
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text('Cancel',
-                            style: TextStyle(color: _kCreamy)),
-                      ),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.redAccent,
-                          foregroundColor: _kCream,
-                        ),
-                        onPressed: () => Navigator.pop(ctx, true),
-                        child: const Text('Delete all'),
-                      ),
-                    ],
                   ),
                 );
-
-                if (confirm == true) {
-                  await notebookRepository.deleteAllUserNotebooks(user.userId);
-                  // Refresh notebooks list in UI
-                  context
-                      .read<NotebookBloc>()
-                      .add(NotebookLoadRequested(user.userId));
-                }
               },
+              child: Container(
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: _kMaroon.withValues(alpha: 0.4),
+                  borderRadius: const BorderRadius.all(Radius.circular(8)),
+                  border: Border.all(
+                      color: _kGold.withValues(alpha: 0.35), width: 1),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.sync_rounded,
+                        color: _kGold, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Sync Classroom',
+                        style: GoogleFonts.hedvigLettersSerif(
+                            color: _kCream,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
+
+          // // Danger area: delete all notebooks
+          // Padding(
+          //   padding: const EdgeInsets.symmetric(horizontal: 16),
+          //   child: TextButton.icon(
+          //     style: TextButton.styleFrom(
+          //       foregroundColor: Colors.redAccent,
+          //     ),
+          //     icon: const Icon(Icons.delete_forever_rounded),
+          //     label: Text(
+          //       'Clear all data',
+          //       style: GoogleFonts.hedvigLettersSerif(fontSize: 15),
+          //     ),
+          //     onPressed: () async {
+          //       final confirm = await showDialog<bool>(
+          //         context: context,
+          //         builder: (ctx) => AlertDialog(
+          //           backgroundColor: _kMaroonDark,
+          //           shape: RoundedRectangleBorder(
+          //               borderRadius: BorderRadius.circular(12)),
+          //           title: Text(
+          //             'Delete all notebooks?',
+          //             style: GoogleFonts.hedvigLettersSerif(
+          //                 color: _kCream, fontWeight: FontWeight.w700),
+          //           ),
+          //           content: Text(
+          //             'This will permanently delete all your notebooks and their pages. '
+          //             'This action cannot be undone.',
+          //             style: GoogleFonts.hedvigLettersSerif(color: _kCreamy, fontSize: 13),
+          //           ),
+          //           actions: [
+          //             TextButton(
+          //               onPressed: () => Navigator.pop(ctx, false),
+          //               child: Text('Cancel',
+          //                   style: GoogleFonts.hedvigLettersSerif(color: _kCreamy)),
+          //             ),
+          //             ElevatedButton(
+          //               style: ElevatedButton.styleFrom(
+          //                 backgroundColor: Colors.redAccent,
+          //                 foregroundColor: _kCream,
+          //               ),
+          //               onPressed: () => Navigator.pop(ctx, true),
+          //               child: const Text('Delete all'),
+          //             ),
+          //           ],
+          //         ),
+          //       );
+
+          //       if (confirm == true) {
+          //         await notebookRepository.deleteAllUserNotebooks(user.userId);
+          //         // Refresh notebooks list in UI
+          //         context
+          //             .read<NotebookBloc>()
+          //             .add(NotebookLoadRequested(user.userId));
+          //       }
+          //     },
+          //   ),
+          // ),
 
           // Sign out
           Padding(
@@ -240,8 +296,8 @@ class _Sidebar extends StatelessWidget {
                 children: [
                   const Icon(Icons.logout_rounded, color: _kGold, size: 20),
                   const SizedBox(width: 8),
-                  const Text('Sign out',
-                      style: TextStyle(color: _kCream, fontSize: 13)),
+                  Text('Sign out',
+                      style: GoogleFonts.hedvigLettersSerif(color: _kCream, fontSize: 15)),
                 ],
               ),
             ),
@@ -281,18 +337,18 @@ class _NavItem extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: TextStyle(
+                style: GoogleFonts.hedvigLettersSerif(
                   color: isSelected ? _kCream : _kCreamy.withOpacity(0.8),
                   fontWeight:
                       isSelected ? FontWeight.w600 : FontWeight.w400,
-                  fontSize: 14,
+                  fontSize: 18,
                 ),
               ),
             ),
             if (badge != null)
               Text(
                 '$badge',
-                style: TextStyle(
+                style: GoogleFonts.hedvigLettersSerif(
                   color: _kGold,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -318,13 +374,13 @@ class _NotebooksPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(24, 24, 24, 8),
           child: Text(
             'Notebooks',
-            style: TextStyle(
+            style: GoogleFonts.hedvigLettersSerif(
               color: _kCream,
-              fontSize: 28,
+              fontSize: 35,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.5,
             ),
@@ -340,7 +396,7 @@ class _NotebooksPanel extends StatelessWidget {
             NotebookLoading() => const Center(
                 child: CircularProgressIndicator(color: _kGold)),
             NotebookError(:final message) =>
-              Center(child: Text(message, style: const TextStyle(color: _kCream))),
+              Center(child: Text(message, style: GoogleFonts.hedvigLettersSerif(color: _kCream))),
             NotebookLoaded(:final notebooks) => notebooks.isEmpty
                 ? _emptyState()
                 : _grid(context, notebooks),
@@ -381,8 +437,8 @@ class _NotebooksPanel extends StatelessWidget {
             Icon(Icons.menu_book_rounded,
                 size: 64, color: _kGold.withOpacity(0.4)),
             const SizedBox(height: 12),
-            const Text('No notebooks yet',
-                style: TextStyle(color: _kCreamy, fontSize: 16)),
+            Text('No notebooks yet',
+                style: GoogleFonts.hedvigLettersSerif(color: _kCreamy, fontSize: 16)),
             const SizedBox(height: 20),
             GestureDetector(
               onTap: () => _showCreateDialog(context),
@@ -392,8 +448,8 @@ class _NotebooksPanel extends StatelessWidget {
                   color: _kGold,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Text('Create Notebook',
-                    style: TextStyle(
+                child: Text('Create Notebook',
+                    style: GoogleFonts.hedvigLettersSerif(
                         color: _kMaroon, fontWeight: FontWeight.w700)),
               ),
             ),
@@ -411,15 +467,15 @@ class _NotebooksPanel extends StatelessWidget {
         backgroundColor: _kMaroon,
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: const Text('Create a new notebook',
-            style: TextStyle(color: _kCream, fontWeight: FontWeight.w700)),
+        title: Text('Create a new notebook',
+            style: GoogleFonts.hedvigLettersSerif(color: _kCream, fontWeight: FontWeight.w700)),
         content: TextField(
           controller: controller,
           autofocus: true,
-          style: const TextStyle(color: _kCream),
+          style: GoogleFonts.hedvigLettersSerif(color: _kCream),
           decoration: InputDecoration(
             hintText: 'Personal',
-            hintStyle: TextStyle(color: _kCreamy.withOpacity(0.5)),
+            hintStyle: GoogleFonts.hedvigLettersSerif(color: _kCreamy.withOpacity(0.5)),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
               borderSide: BorderSide(color: _kGold.withOpacity(0.5)),
@@ -465,6 +521,8 @@ class _NotebookCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+  final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
+
     return GestureDetector(
       onTap: () => Navigator.push(
         context,
@@ -475,9 +533,10 @@ class _NotebookCard extends StatelessWidget {
       child: Column(
         children: [
           Expanded(
-            child: CustomPaint(
-              painter: _NotebookPainter(),
-              child: Container(),
+            child: HugeIcon(
+              icon: HugeIcons.strokeRoundedNotebook,
+              size: isLandscape ? 500 : 300,
+              color: _kCream.withOpacity(0.8),
             ),
           ),
           const SizedBox(height: 8),
@@ -487,9 +546,12 @@ class _NotebookCard extends StatelessWidget {
               Flexible(
                 child: Text(
                   notebook.title,
-                  style: const TextStyle(
+                  style: CupertinoTheme.of(context)
+                  .textTheme
+                  .navTitleTextStyle
+                  .copyWith(
                     color: _kCream,
-                    fontSize: 13,
+                    fontSize: 20,
                     fontWeight: FontWeight.w500,
                   ),
                   maxLines: 1,
@@ -497,9 +559,12 @@ class _NotebookCard extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
               ),
-              if (notebook.courseId != null) ...[
+              if (notebook.isStarred) ...[
                 const SizedBox(width: 4),
-                const Icon(Icons.star_rounded, color: _kOlive, size: 14),
+                const Icon(Icons.star_rounded, color: _kOlive, size: 15)
+              ] else ...[
+                const SizedBox(width: 4),
+                const Icon(Icons.star_border_rounded, color: _kOlive, size: 15)
               ],
             ],
           ),
@@ -546,13 +611,54 @@ class _NotebookCard extends StatelessWidget {
               label: 'Delete',
               color: Colors.redAccent,
               onTap: () {
-                context.read<NotebookBloc>().add(NotebookDeleteRequested(notebook.id));
                 Navigator.pop(ctx);
+                _confirmDelete(context);
               },
             ),
             const SizedBox(height: 8),
           ],
         ),
+      ),
+    );
+  }
+
+  void _confirmDelete(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _kMaroonDark,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12)),
+        title: Text('Delete Notebook?',
+            style: GoogleFonts.hedvigLettersSerif(
+                color: _kCream, fontWeight: FontWeight.w700)),
+        content: Text(
+          'This will permanently delete "${notebook.title}" and all its pages. '
+          'This cannot be undone.',
+          style: GoogleFonts.hedvigLettersSerif(color: _kCreamy, fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('Cancel',
+                style: GoogleFonts.hedvigLettersSerif(color: _kCreamy)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              context
+                  .read<NotebookBloc>()
+                  .add(NotebookDeleteRequested(notebook.id));
+            },
+            child: const Text('Delete'),
+          ),
+        ],
       ),
     );
   }
@@ -564,12 +670,12 @@ class _NotebookCard extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: _kMaroon,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: const Text('Rename Notebook',
-            style: TextStyle(color: _kCream, fontWeight: FontWeight.w700)),
+        title: Text('Rename Notebook',
+            style: GoogleFonts.hedvigLettersSerif(color: _kCream, fontWeight: FontWeight.w700)),
         content: TextField(
           controller: controller,
           autofocus: true,
-          style: const TextStyle(color: _kCream),
+          style: GoogleFonts.hedvigLettersSerif(color: _kCream),
           decoration: InputDecoration(
             enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -582,7 +688,7 @@ class _NotebookCard extends StatelessWidget {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel', style: TextStyle(color: _kCreamy))),
+              child: Text('Cancel', style: GoogleFonts.hedvigLettersSerif(color: _kCreamy))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
                 backgroundColor: _kOlive, foregroundColor: _kCream,
@@ -661,15 +767,15 @@ class _AddCard extends StatelessWidget {
           Expanded(
             child: Container(
               decoration: BoxDecoration(
-                border: Border.all(
-                    color: _kGold.withOpacity(0.4),
-                    width: 1.5,
-                    strokeAlign: BorderSide.strokeAlignInside),
+                // border: Border.all(
+                //     color: _kGold.withOpacity(0.4),
+                //     width: 1.5,
+                //     strokeAlign: BorderSide.strokeAlignInside),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Center(
                 child: Icon(Icons.add_circle_outline_rounded,
-                    color: _kGold.withOpacity(0.7), size: 36),
+                    color: _kGold.withOpacity(0.7), size: 50),
               ),
             ),
           ),
@@ -683,6 +789,7 @@ class _AddCard extends StatelessWidget {
 
 class _StarredPanel extends StatelessWidget {
   final NotebookState state;
+  //final DocumentState documentState;
   const _StarredPanel({required this.state});
 
   @override
@@ -690,18 +797,18 @@ class _StarredPanel extends StatelessWidget {
     final starred = state is NotebookLoaded
         ? (state as NotebookLoaded)
             .notebooks
-            .where((n) => n.courseId != null)
+            .where((n) => n.isStarred)
             .toList()
         : <NotebookModel>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(24, 24, 24, 8),
           child: Text('Starred',
-              style: TextStyle(
-                  color: _kCream, fontSize: 28, fontWeight: FontWeight.w800)),
+              style: GoogleFonts.hedvigLettersSerif(
+                  color: _kCream, fontSize: 35, fontWeight: FontWeight.w800)),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -709,10 +816,10 @@ class _StarredPanel extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         if (starred.isEmpty)
-          const Expanded(
+          Expanded(
             child: Center(
               child: Text('No starred items yet.',
-                  style: TextStyle(color: _kCreamy)),
+                  style: GoogleFonts.hedvigLettersSerif(color: _kCreamy)),
             ),
           )
         else
@@ -754,7 +861,7 @@ class _SheetOption extends StatelessWidget {
     return ListTile(
       leading: Icon(icon, color: color),
       title: Text(label,
-          style: TextStyle(color: color, fontWeight: FontWeight.w500)),
+          style: GoogleFonts.hedvigLettersSerif(color: color, fontWeight: FontWeight.w500)),
       onTap: onTap,
     );
   }

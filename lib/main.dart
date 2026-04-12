@@ -26,6 +26,7 @@ class NewBookApp extends StatelessWidget {
         theme: ThemeData(
           colorSchemeSeed: const Color(0xFF1A73E8),
           useMaterial3: true,
+          fontFamily: 'SFPro'
         ),
         home: const LoginScreen(),
       ),

@@ -11,12 +11,14 @@ class AuthAuthenticated extends AuthState {
   final String displayName;
   final String email;
   final String? photoUrl;
+  final bool isNewUser;
 
   AuthAuthenticated({
     required this.userId,
     required this.displayName,
     required this.email,
     this.photoUrl,
+    this.isNewUser = false,
   });
 }
 

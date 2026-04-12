@@ -52,8 +52,17 @@ class DocumentDuplicateRequested extends DocumentEvent {
 }
 
 class DocumentDeleteRequested extends DocumentEvent {
-  final String documentId;
-  DocumentDeleteRequested(this.documentId);
+  final DocumentModel document;
+  DocumentDeleteRequested(this.document);
+}
+
+class DocumentFolderDeleteRequested extends DocumentEvent {
+  final String userId;
+  final String folderName;
+  DocumentFolderDeleteRequested({
+    required this.userId,
+    required this.folderName,
+  });
 }
 
 class DocumentStarToggled extends DocumentEvent {
@@ -107,6 +116,7 @@ class DocumentBloc extends Bloc<DocumentEvent, DocumentState> {
     on<DocumentRenameRequested>(_onRenameRequested);
     on<DocumentDuplicateRequested>(_onDuplicateRequested);
     on<DocumentDeleteRequested>(_onDeleteRequested);
+    on<DocumentFolderDeleteRequested>(_onFolderDeleteRequested);
     on<DocumentStarToggled>(_onStarToggled);
   }
 
@@ -184,7 +194,17 @@ class DocumentBloc extends Bloc<DocumentEvent, DocumentState> {
 
   Future<void> _onDeleteRequested(
       DocumentDeleteRequested event, Emitter<DocumentState> emit) async {
-    await _repository.deleteDocument(event.documentId);
+    await _repository.deleteDocument(event.document);
+  }
+
+  Future<void> _onFolderDeleteRequested(
+      DocumentFolderDeleteRequested event, Emitter<DocumentState> emit) async {
+    await _repository.deleteFolder(
+      userId: event.userId,
+      folderName: event.folderName,
+    );
+    // Return to folder list after deletion
+    _openFolder = null;
   }
 
   Future<void> _onStarToggled(
