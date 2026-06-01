@@ -12,6 +12,7 @@ const List<String> googleScopes = [
   'https://www.googleapis.com/auth/classroom.courseworkmaterials.readonly',
   'https://www.googleapis.com/auth/classroom.coursework.students.readonly',
   'https://www.googleapis.com/auth/drive.readonly',
+  'https://www.googleapis.com/auth/drive.file', // needed to create temp copies for .docx → PDF conversion
   'email',
   'profile',
   'openid',

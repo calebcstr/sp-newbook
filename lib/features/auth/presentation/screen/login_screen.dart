@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:hugeicons/hugeicons.dart';
 import '../bloc/auth_bloc.dart';
 import 'home_screen.dart';
 import '../../../classroom_sync/screen/classroom_sync_screen.dart';
@@ -53,7 +55,7 @@ class LoginScreen extends StatelessWidget {
                 width: 100,
                 child: Stack(
                   children: [
-                    Container(color: _kMaroon),
+                    Container(color: Colors.white),
                     // Spiral coils drawn as a list of white ovals
                     Positioned.fill(
                       child: CustomPaint(painter: _SpiralPainter()),
@@ -73,23 +75,23 @@ class LoginScreen extends StatelessWidget {
                         const Spacer(flex: 2),
 
                         // Title
-                        const Text(
+                        Text(
                           'NewBook',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: GoogleFonts.hedvigLettersSerif(
                             color: Colors.white,
-                            fontSize: 48,
+                            fontSize: 70,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 5),
 
                         // Subtitle
-                        const Text(
-                          'reimagined digital notebook, designed for\nUPLB students & faculty',
+                        Text(
+                          'Reimagined digital notebook, designed for students',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white,
+                          style: GoogleFonts.hedvigLettersSerif(
+                            color: Colors.white.withValues(alpha: 0.7),                    
                             fontSize: 20,                        
                             height: 1.5,
                           ),
@@ -98,37 +100,86 @@ class LoginScreen extends StatelessWidget {
                         const Spacer(flex: 1),
 
                         // Login instruction box
-                        // Container(
-                        //   width: double.infinity,
-                        //   padding: const EdgeInsets.symmetric(
-                        //       horizontal: 24, vertical: 24),
-                        //   decoration: BoxDecoration(
-                        //     border:
-                        //         Border.all(color: Colors.white54, width: 1.5),
-                        //     borderRadius: BorderRadius.circular(6),
-                        //   ),
-                        //   child: const Text(
-                        //     'Log-in using your University of the\nPhilippines Google Account',
-                        //     textAlign: TextAlign.center,
-                        //     style: TextStyle(
-                        //       color: Colors.white,
-                        //       fontSize: 15,
-                        //       height: 1.6,
-                        //     ),
-                        //   ),
-                        // ),
-
-                        // Google Sign-In button
-                        if (state is AuthLoading)
-                          const CircularProgressIndicator(color: Colors.white)
-                        else
-                          _GoogleSignInButton(
-                            onPressed: () => context
-                                .read<AuthBloc>()
-                                .add(AuthGoogleSignInRequested()),
+                        Container(
+                          width: 360,
+                          height: 380,                        
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 24, vertical: 24),
+                          decoration: BoxDecoration(
+                            border:
+                                Border.all(color: Colors.white54, width: 1.5),
+                            borderRadius: BorderRadius.circular(6),
+                            color: Colors.white,
                           ),
-
-                        const Spacer(flex: 3),
+                          child: Column(
+                            children: [ 
+                              Text(
+                            'Use your Google Mail account to continue.\nNew users will be set up automatically.',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.dmSans(
+                              color: Colors.black,
+                              fontSize: 15,
+                              height: 1.6,
+                              ),
+                            ),                                                    
+                            // Google Sign-In button
+                              if (state is AuthLoading)
+                                const CircularProgressIndicator(color: Colors.white)
+                              else
+                                _GoogleSignInButton(
+                                  onPressed: () => context
+                                  .read<AuthBloc>()
+                                  .add(AuthGoogleSignInRequested()),
+                                ),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [      
+                                  const SizedBox(width: 25, height: 0),                             
+                                  //make it so the icon's position is static and doesn't shift regardless of the text length
+                                  const HugeIcon(
+                                  icon: HugeIcons.strokeRoundedCheckmarkBadge01,
+                                  color: _kOlive,
+                                  size:20
+                                  ),                                    
+                                  SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                    'Syncs with Google Classroom automatically',
+                                    style: GoogleFonts.dmSans(
+                                    color: Colors.black.withValues(alpha: 0.7),
+                                    fontSize: 15,
+                                    height: 1.6,
+                                    ),                                    
+                                  )
+                                  )
+                            ],),
+                              SizedBox(height: 10),
+                              Row(                
+                                mainAxisAlignment: MainAxisAlignment.center,                            
+                                children: [ 
+                                  const SizedBox(width: 25, height: 0),                                  
+                                  //make it so the icon's position is static and doesn't shift regardless of the text length
+                                  const HugeIcon(
+                                  icon: HugeIcons.strokeRoundedCheckmarkBadge01,
+                                  color: _kOlive,
+                                  size:20
+                                  ),                                    
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                    'Notebooks, documents, and materials all in one place',
+                                    style: GoogleFonts.dmSans(
+                                    color: Colors.black.withValues(alpha: 0.7),
+                                    fontSize: 15,
+                                    height: 1.6,
+                                    ),                                    
+                                  )
+                                  )
+                            ],),                        
+                          ]
+                        ),
+                        ),
+                        const Spacer(flex: 4),
                       ],
                     ),
                   ),
@@ -154,8 +205,8 @@ class _GoogleSignInButton extends StatelessWidget {
       onTap: onPressed,
       child: Image.asset(
         'assets/icons/ios_light_sq_ctn@2x.png',
-        width: 200,
-        height: 200,
+        width: 250,
+        height: 150,
         fit: BoxFit.contain,
       ),
     );
@@ -168,7 +219,7 @@ class _SpiralPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white
+      ..color = Colors.black
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3.0;
 

@@ -3,101 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../data/models/document_model.dart';
 import '../../../../data/repositories/document_repository.dart';
 
-// ── Events ────────────────────────────────────────────────────────────────────
-
-abstract class DocumentEvent {}
-
-class DocumentLoadRequested extends DocumentEvent {
-  final String userId;
-  DocumentLoadRequested(this.userId);
-}
-
-class DocumentFolderOpened extends DocumentEvent {
-  final String folderName;
-  DocumentFolderOpened(this.folderName);
-}
-
-class DocumentFolderClosed extends DocumentEvent {}
-
-class DocumentFolderCreateRequested extends DocumentEvent {
-  final String userId;
-  final String folderName;
-  DocumentFolderCreateRequested(
-      {required this.userId, required this.folderName});
-}
-
-class DocumentUploadRequested extends DocumentEvent {
-  final String userId;
-  final String title;
-  final String localPath;
-  final String folderName;
-  DocumentUploadRequested({
-    required this.userId,
-    required this.title,
-    required this.localPath,
-    required this.folderName,
-  });
-}
-
-class DocumentRenameRequested extends DocumentEvent {
-  final String documentId;
-  final String newTitle;
-  DocumentRenameRequested(
-      {required this.documentId, required this.newTitle});
-}
-
-class DocumentDuplicateRequested extends DocumentEvent {
-  final DocumentModel document;
-  DocumentDuplicateRequested(this.document);
-}
-
-class DocumentDeleteRequested extends DocumentEvent {
-  final DocumentModel document;
-  DocumentDeleteRequested(this.document);
-}
-
-class DocumentFolderDeleteRequested extends DocumentEvent {
-  final String userId;
-  final String folderName;
-  DocumentFolderDeleteRequested({
-    required this.userId,
-    required this.folderName,
-  });
-}
-
-class DocumentStarToggled extends DocumentEvent {
-  final DocumentModel document;
-  DocumentStarToggled(this.document);
-}
-
-// ── States ────────────────────────────────────────────────────────────────────
-
-abstract class DocumentState {}
-
-class DocumentInitial extends DocumentState {}
-
-class DocumentLoading extends DocumentState {}
-
-class DocumentFoldersLoaded extends DocumentState {
-  final List<String> folders;
-  final Map<String, int> folderCounts;
-  DocumentFoldersLoaded(
-      {required this.folders, required this.folderCounts});
-}
-
-class DocumentFolderContentsLoaded extends DocumentState {
-  final String folderName;
-  final List<DocumentModel> documents;
-  DocumentFolderContentsLoaded(
-      {required this.folderName, required this.documents});
-}
-
-class DocumentError extends DocumentState {
-  final String message;
-  DocumentError(this.message);
-}
-
-// ── BLoC ──────────────────────────────────────────────────────────────────────
+part 'document_event.dart';
+part 'document_state.dart';
 
 class DocumentBloc extends Bloc<DocumentEvent, DocumentState> {
   final DocumentRepository _repository;
@@ -140,10 +47,12 @@ class DocumentBloc extends Bloc<DocumentEvent, DocumentState> {
           final folderDocs =
               realDocs.where((d) => d.folderName == _openFolder).toList();
           return DocumentFolderContentsLoaded(
-              folderName: _openFolder!, documents: folderDocs);
+              folderName: _openFolder!,
+              documents: folderDocs,
+              allDocuments: realDocs);
         }
         return DocumentFoldersLoaded(
-            folders: folders, folderCounts: counts);
+            folders: folders, folderCounts: counts, allDocuments: realDocs);
       },
       onError: (e, _) => DocumentError(e.toString()),
     );
@@ -203,7 +112,6 @@ class DocumentBloc extends Bloc<DocumentEvent, DocumentState> {
       userId: event.userId,
       folderName: event.folderName,
     );
-    // Return to folder list after deletion
     _openFolder = null;
   }
 

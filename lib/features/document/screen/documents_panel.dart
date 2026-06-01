@@ -7,7 +7,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../../../data/models/document_model.dart';
 import '../bloc/document_bloc.dart';
-import 'document_viewer_screen.dart';
+import 'document_editor_screen.dart';
 
 
 const _kMaroon = Color(0xFF7B1A1A);
@@ -95,9 +95,9 @@ class _FolderGridView extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
                   gridDelegate:
                       const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
+                    crossAxisCount: 3,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
                     childAspectRatio: 0.9,
                   ),
                   itemCount: folders.length + 1,
@@ -131,7 +131,7 @@ class _FolderGridView extends StatelessWidget {
               size: 64, color: _kGold.withOpacity(0.4)),
           const SizedBox(height: 12),
           Text('No folders yet',
-              style: GoogleFonts.hedvigLettersSerif(color: _kCreamy, fontSize: 16)),
+              style: GoogleFonts.dmSans(color: _kCreamy, fontSize: 18)),
           const SizedBox(height: 20),
           GestureDetector(
             onTap: () => _showCreateFolderDialog(context),
@@ -142,7 +142,7 @@ class _FolderGridView extends StatelessWidget {
                   color: _kGold,
                   borderRadius: BorderRadius.circular(8)),
               child: Text('Create Folder',
-                  style: GoogleFonts.hedvigLettersSerif(
+                  style: GoogleFonts.dmSans(
                       color: _kMaroon, fontWeight: FontWeight.w700)),
             ),
           ),
@@ -160,16 +160,16 @@ class _FolderGridView extends StatelessWidget {
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: Text('Create a new Folder',
-            style: GoogleFonts.hedvigLettersSerif(
+            style: GoogleFonts.dmSans(
                 color: _kCream, fontWeight: FontWeight.w700)),
         content: TextField(
           controller: controller,
           autofocus: true,
-          style: GoogleFonts.hedvigLettersSerif(color: _kCream),
+          style: GoogleFonts.dmSans(color: _kCream),
           decoration: InputDecoration(
             hintText: 'e.g. CMSC 12',
             hintStyle:
-                GoogleFonts.hedvigLettersSerif(color: _kCreamy.withOpacity(0.5)),
+                GoogleFonts.dmSans(color: _kCreamy.withOpacity(0.5)),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
               borderSide:
@@ -266,9 +266,9 @@ class _FolderContentsView extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
             gridDelegate:
                 const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
+              crossAxisCount: 3,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
               childAspectRatio: 0.85,
             ),
             itemCount: documents.length + 1,
@@ -369,12 +369,12 @@ class _FolderCard extends StatelessWidget {
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12)),
         title: Text('Delete Folder?',
-            style: GoogleFonts.hedvigLettersSerif(
+            style: GoogleFonts.dmSans(
                 color: _kCream, fontWeight: FontWeight.w700)),
         content: Text(
           'This will permanently delete "$name" and all its documents, '
           'annotations, and files. This cannot be undone.',
-          style: GoogleFonts.hedvigLettersSerif(color: _kCreamy, fontSize: 13),
+          style: GoogleFonts.dmSans(color: _kCreamy, fontSize: 13),
         ),
         actions: [
           TextButton(
@@ -407,6 +407,7 @@ class _FolderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
     return GestureDetector(
       onTap: onTap,
       onLongPress: () => _showOptions(context),
@@ -416,8 +417,8 @@ class _FolderCard extends StatelessWidget {
           child: Center(
             child: HugeIcon(
               icon: HugeIcons.strokeRoundedFolder01,
-              size: 300, // adjust size depending on horizontal padding and grid spacing to fill card nicely
-              color: _kCream.withOpacity(0.6), // or _kCream depending on your theme
+              size: isLandscape ? 500 : 300, // adjust size depending on horizontal padding and grid spacing to fill card nicely
+              color: _kCream.withOpacity(1.0), // or _kCream depending on your theme
               
             ),
           ),
@@ -425,10 +426,10 @@ class _FolderCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             name,
-            style: GoogleFonts.hedvigLettersSerif(
+            style: GoogleFonts.dmSans(
                 color: _kCream,
-                fontSize: 20,
-                fontWeight: FontWeight.bold),
+                fontSize: isLandscape ? 20 : 15,
+                fontWeight: FontWeight.w500),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -448,6 +449,8 @@ class _DocumentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
+
     return GestureDetector(
       onTap: () => Navigator.push(
         context,
@@ -462,21 +465,34 @@ class _DocumentCard extends StatelessWidget {
           child: Center(
             child: HugeIcon(
               icon: HugeIcons.strokeRoundedFile01,
-              size: 300, // adjust size as needed
-              color: _kCream.withOpacity(0.6), // or _kCream depending on your theme
+              size: isLandscape ? 500 : 300, // adjust size as needed
+              color: _kCream.withOpacity(1.0), // or _kCream depending on your theme
             ),
           ),
         ),
           const SizedBox(height: 8),
-          Text(
-            document.title,
-            style: GoogleFonts.hedvigLettersSerif(
-                color: _kCream,
-                fontSize: 20,
-                fontWeight: FontWeight.w500),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  document.title,
+                  style: GoogleFonts.dmSans(
+                      color: _kCream,
+                      fontSize: isLandscape ? 20 : 15,
+                      fontWeight: FontWeight.w500),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                document.isStarred ? Icons.star_rounded : Icons.star_border_rounded,
+                color: _kOlive,
+                size: isLandscape ? 20 : 15,
+              ),
+            ],
           ),
         ],
       ),
@@ -688,107 +704,107 @@ class _SheetOption extends StatelessWidget {
       leading: Icon(icon, color: color),
       title: Text(label,
           style:
-              GoogleFonts.hedvigLettersSerif(color: color, fontWeight: FontWeight.w500)),
+              GoogleFonts.dmSans(color: color, fontWeight: FontWeight.w500)),
       onTap: onTap,
     );
   }
 }
 
-// ── Folder Painter ────────────────────────────────────────────────────────────
+// // ── Folder Painter ────────────────────────────────────────────────────────────
 
-class _FolderPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = _kMaroonDark
-      ..style = PaintingStyle.fill;
+// class _FolderPainter extends CustomPainter {
+//   @override
+//   void paint(Canvas canvas, Size size) {
+//     final paint = Paint()
+//       ..color = _kMaroonDark
+//       ..style = PaintingStyle.fill;
 
-    final borderPaint = Paint()
-      ..color = _kGold
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8;
+//     final borderPaint = Paint()
+//       ..color = _kGold
+//       ..style = PaintingStyle.stroke
+//       ..strokeWidth = 1.8;
 
-    final path = Path();
-    final w = size.width;
-    final h = size.height;
+//     final path = Path();
+//     final w = size.width;
+//     final h = size.height;
 
-    // Folder tab
-    path.moveTo(w * 0.08, h * 0.22);
-    path.lineTo(w * 0.08, h * 0.18);
-    path.quadraticBezierTo(w * 0.08, h * 0.12, w * 0.14, h * 0.12);
-    path.lineTo(w * 0.38, h * 0.12);
-    path.quadraticBezierTo(w * 0.44, h * 0.12, w * 0.46, h * 0.18);
-    path.lineTo(w * 0.48, h * 0.22);
+//     // Folder tab
+//     path.moveTo(w * 0.08, h * 0.22);
+//     path.lineTo(w * 0.08, h * 0.18);
+//     path.quadraticBezierTo(w * 0.08, h * 0.12, w * 0.14, h * 0.12);
+//     path.lineTo(w * 0.38, h * 0.12);
+//     path.quadraticBezierTo(w * 0.44, h * 0.12, w * 0.46, h * 0.18);
+//     path.lineTo(w * 0.48, h * 0.22);
 
-    // Folder body
-    path.lineTo(w * 0.92, h * 0.22);
-    path.quadraticBezierTo(w * 0.98, h * 0.22, w * 0.98, h * 0.28);
-    path.lineTo(w * 0.98, h * 0.92);
-    path.quadraticBezierTo(w * 0.98, h * 0.98, w * 0.92, h * 0.98);
-    path.lineTo(w * 0.08, h * 0.98);
-    path.quadraticBezierTo(w * 0.02, h * 0.98, w * 0.02, h * 0.92);
-    path.lineTo(w * 0.02, h * 0.28);
-    path.quadraticBezierTo(w * 0.02, h * 0.22, w * 0.08, h * 0.22);
-    path.close();
+//     // Folder body
+//     path.lineTo(w * 0.92, h * 0.22);
+//     path.quadraticBezierTo(w * 0.98, h * 0.22, w * 0.98, h * 0.28);
+//     path.lineTo(w * 0.98, h * 0.92);
+//     path.quadraticBezierTo(w * 0.98, h * 0.98, w * 0.92, h * 0.98);
+//     path.lineTo(w * 0.08, h * 0.98);
+//     path.quadraticBezierTo(w * 0.02, h * 0.98, w * 0.02, h * 0.92);
+//     path.lineTo(w * 0.02, h * 0.28);
+//     path.quadraticBezierTo(w * 0.02, h * 0.22, w * 0.08, h * 0.22);
+//     path.close();
 
-    canvas.drawPath(path, paint);
-    canvas.drawPath(path, borderPaint);
-  }
+//     canvas.drawPath(path, paint);
+//     canvas.drawPath(path, borderPaint);
+//   }
 
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
+//   @override
+//   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+// }
 
-// ── Document File Painter ─────────────────────────────────────────────────────
+// // ── Document File Painter ─────────────────────────────────────────────────────
 
-class _DocumentFilePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = _kMaroonDark
-      ..style = PaintingStyle.fill;
+// class _DocumentFilePainter extends CustomPainter {
+//   @override
+//   void paint(Canvas canvas, Size size) {
+//     final paint = Paint()
+//       ..color = _kMaroonDark
+//       ..style = PaintingStyle.fill;
 
-    final borderPaint = Paint()
-      ..color = _kGold
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8;
+//     final borderPaint = Paint()
+//       ..color = _kGold
+//       ..style = PaintingStyle.stroke
+//       ..strokeWidth = 1.8;
 
-    final w = size.width;
-    final h = size.height;
-    const foldSize = 0.22; // folded corner as fraction of width
+//     final w = size.width;
+//     final h = size.height;
+//     const foldSize = 0.22; // folded corner as fraction of width
 
-    final path = Path();
-    path.moveTo(w * 0.06, 0);
-    path.lineTo(w * (1 - foldSize), 0);
-    path.lineTo(w, h * foldSize);
-    path.lineTo(w, h);
-    path.lineTo(0, h);
-    path.lineTo(0, h * 0.08);
-    path.quadraticBezierTo(0, 0, w * 0.06, 0);
-    path.close();
+//     final path = Path();
+//     path.moveTo(w * 0.06, 0);
+//     path.lineTo(w * (1 - foldSize), 0);
+//     path.lineTo(w, h * foldSize);
+//     path.lineTo(w, h);
+//     path.lineTo(0, h);
+//     path.lineTo(0, h * 0.08);
+//     path.quadraticBezierTo(0, 0, w * 0.06, 0);
+//     path.close();
 
-    canvas.drawPath(path, paint);
-    canvas.drawPath(path, borderPaint);
+//     canvas.drawPath(path, paint);
+//     canvas.drawPath(path, borderPaint);
 
-    // Folded corner triangle
-    final foldPaint = Paint()
-      ..color = _kGold.withOpacity(0.3)
-      ..style = PaintingStyle.fill;
-    final foldBorder = Paint()
-      ..color = _kGold
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8;
+//     // Folded corner triangle
+//     final foldPaint = Paint()
+//       ..color = _kGold.withOpacity(0.3)
+//       ..style = PaintingStyle.fill;
+//     final foldBorder = Paint()
+//       ..color = _kGold
+//       ..style = PaintingStyle.stroke
+//       ..strokeWidth = 1.8;
 
-    final fold = Path();
-    fold.moveTo(w * (1 - foldSize), 0);
-    fold.lineTo(w * (1 - foldSize), h * foldSize);
-    fold.lineTo(w, h * foldSize);
-    fold.close();
+//     final fold = Path();
+//     fold.moveTo(w * (1 - foldSize), 0);
+//     fold.lineTo(w * (1 - foldSize), h * foldSize);
+//     fold.lineTo(w, h * foldSize);
+//     fold.close();
 
-    canvas.drawPath(fold, foldPaint);
-    canvas.drawPath(fold, foldBorder);
-  }
+//     canvas.drawPath(fold, foldPaint);
+//     canvas.drawPath(fold, foldBorder);
+//   }
 
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
+//   @override
+//   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+// }

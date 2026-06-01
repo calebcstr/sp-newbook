@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import '../../../../data/models/notebook_model.dart';
@@ -95,7 +94,7 @@ class StrokePainter extends CustomPainter {
 }
 
 // ── Draw tool ─────────────────────────────────────────────────────────────────
-enum _DrawTool { view, pen, erase }
+enum _DrawTool { view, pen, highlight, erase }
 
 // ── Editor screen ─────────────────────────────────────────────────────────────
 class NotebookEditorScreen extends StatefulWidget {
@@ -122,8 +121,10 @@ class _NotebookEditorScreenState extends State<NotebookEditorScreen> {
   bool _showToolbar = true;
 
   Color      _color = Colors.black;
+  Color      _highlightColor = const Color(0xFFFFEB3B);
   double     _width = 4.0;
   _DrawTool  _tool  = _DrawTool.view;
+  bool       _showColorPicker = false;
 
   // ── Viewport transform ────────────────────────────────────────────────────
   double _scale = 1.0;
@@ -198,8 +199,10 @@ class _NotebookEditorScreenState extends State<NotebookEditorScreen> {
           setState(() {
             _currentStroke = Stroke(
               points: [p],
-              color: _color,
-              width: _width,
+              color: _tool == _DrawTool.highlight
+                  ? _highlightColor.withValues(alpha: 0.4)
+                  : _color,
+              width: _tool == _DrawTool.highlight ? _width * 4 : _width,
               erase: forceErase || _tool == _DrawTool.erase,
             );
           });
@@ -295,8 +298,9 @@ class _NotebookEditorScreenState extends State<NotebookEditorScreen> {
   }
 
   Future<void> _toggleStar() async {
+    final old = _notebook;
     setState(() => _notebook = _notebook.copyWith(isStarred: !_notebook.isStarred));
-    await _repository.toggleStar(_notebook);
+    await _repository.toggleStar(old);
     // print ('Toggled star: ${_notebook.isStarred}');
   }
 
@@ -327,7 +331,9 @@ class _NotebookEditorScreenState extends State<NotebookEditorScreen> {
     final image = await boundary.toImage(pixelRatio: 2);
     final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
     final dir  = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/${widget.notebook.title}_p${_currentPage + 1}.png');
+    final exportDir = Directory('${dir.path}/exported_notebooks');
+    await exportDir.create(recursive: true);
+    final file = File('${exportDir.path}/${widget.notebook.title}_p${_currentPage + 1}.png');
     await file.writeAsBytes(bytes);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -439,10 +445,13 @@ class _NotebookEditorScreenState extends State<NotebookEditorScreen> {
                   if (_showToolbar)
                     Positioned(
                       top: 12, left: 0, right: 0,
-                      child: IgnorePointer(
-                        ignoring: false,
-                        child: Center(child: _buildToolbar()),
-                      ),
+                      child: Center(child: _buildToolbar()),
+                    ),
+                  // ── Color picker popup ──
+                  if (_showToolbar && _showColorPicker)
+                    Positioned(
+                      top: 68, left: 0, right: 0,
+                      child: Center(child: _buildColorPicker()),
                     ),
                 ],
               ));
@@ -462,68 +471,85 @@ class _NotebookEditorScreenState extends State<NotebookEditorScreen> {
         top: MediaQuery.of(context).padding.top,
         left: 8, right: 16, bottom: 8,
       ),
-      child: Row(
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          IconButton(
-            icon: const Icon(Icons.chevron_left_rounded, size: 30, color: Colors.white),
-            onPressed: () async {
-              _autoSaveTimer?.cancel();
-              await _save();
-              if (mounted) Navigator.pop(context);
-            },
+          // Title always centered
+          Padding(
+            padding: const EdgeInsets.only(left: 150, right: 150),
+            child: Text(
+              widget.notebook.title,
+              style: GoogleFonts.dmSans(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w500,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+            ),
           ),
-          IconButton(
-            icon: const HugeIcon(icon: HugeIcons.strokeRoundedDownload01, size: 30, color:Colors.white),
-            onPressed: _export,
+          // Left buttons
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.chevron_left_rounded, size: 30, color: Colors.white),
+                  onPressed: () async {
+                    _autoSaveTimer?.cancel();
+                    await _save();
+                    if (mounted) Navigator.pop(context);
+                  },
+                ),
+                IconButton(
+                  icon: const HugeIcon(icon: HugeIcons.strokeRoundedDownload01, size: 30, color: Colors.white),
+                  onPressed: _export,
+                ),
+              ],
+            ),
           ),
-          const Spacer(),
-          Text(
-                  widget.notebook.title,
-                  style: CupertinoTheme.of(context)
-                  .textTheme
-                  .navTitleTextStyle
-                  .copyWith(
+          // Right buttons
+          Align(
+            alignment: Alignment.centerRight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_isSaving)
+                  const SizedBox(
+                    width: 14, height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white54),
+                  ),
+                IconButton(
+                  icon: Icon(
+                    _notebook.isStarred ? Icons.star_rounded : Icons.star_border_rounded,
+                    size: 30,
                     color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w500,
                   ),
-                  overflow: TextOverflow.ellipsis,
+                  onPressed: _toggleStar,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.undo_rounded, color: Colors.white, size: 30),
+                  onPressed: () {
+                    if (_strokes.isNotEmpty) {
+                      setState(() => _strokes.removeLast());
+                      _isDirty = true;
+                      _scheduleSave();
+                    }
+                  },
+                ),
+                IconButton(
+                  icon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedPaintBoard,
+                    size: 30,
+                    color: _showToolbar ? _kGold : Colors.white,
                   ),
-          const Spacer(),
-          if (_isSaving)
-            const SizedBox(
-              width: 14, height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white54),
+                  tooltip: _showToolbar ? 'Hide toolbar' : 'Show toolbar',
+                  onPressed: () => setState(() => _showToolbar = !_showToolbar),
+                ),
+              ],
             ),
-          IconButton(
-            icon: Icon(
-              _notebook.isStarred ? Icons.star_border_rounded : Icons.star_rounded,
-              size: 30,
-              color: Colors.white,
-            ),
-            onPressed: _toggleStar,
-          ),
-          IconButton(
-            icon: const Icon(
-              Icons.undo_rounded, 
-              color: Colors.white,
-              size: 30),
-            onPressed: () {
-              if (_strokes.isNotEmpty) {
-                setState(() => _strokes.removeLast());
-                _isDirty = true;
-                _scheduleSave();
-              }
-            },
-          ),
-          IconButton(
-            icon: HugeIcon(
-              icon: HugeIcons.strokeRoundedPaintBoard,
-              size: 30,
-              color: _showToolbar ? _kGold : Colors.white,
-            ),
-            tooltip: _showToolbar ? 'Hide toolbar' : 'Show toolbar',
-            onPressed: () => setState(() => _showToolbar = !_showToolbar),
           ),
         ],
       ),
@@ -532,6 +558,7 @@ class _NotebookEditorScreenState extends State<NotebookEditorScreen> {
 
   // ── Floating toolbar ──────────────────────────────────────────────────────
   Widget _buildToolbar() {
+    final activeColor = _tool == _DrawTool.highlight ? _highlightColor : _color;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       decoration: BoxDecoration(
@@ -542,24 +569,34 @@ class _NotebookEditorScreenState extends State<NotebookEditorScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Pen
           _ToolBtn(
-            icon: HugeIcon(
-              icon: HugeIcons.strokeRoundedPencil,
-              size: 20,
-              color: Colors.white),
+            icon: HugeIcon(icon: HugeIcons.strokeRoundedPencil, size: 20, color: Colors.white),
             active: _tool == _DrawTool.pen,
-            onTap: () => setState(() =>
-              _tool = _tool == _DrawTool.pen ? _DrawTool.view : _DrawTool.pen),
+            onTap: () => setState(() {
+              _tool = _tool == _DrawTool.pen ? _DrawTool.view : _DrawTool.pen;
+              _showColorPicker = false;
+            }),
           ),
           const SizedBox(width: 8),
+          // Highlighter
           _ToolBtn(
-            icon: HugeIcon(
-              icon: HugeIcons.strokeRoundedEraser,
-              size: 20,
-              color: Colors.white),
+            icon: HugeIcon(icon: HugeIcons.strokeRoundedHighlighter, size: 20, color: Colors.white),
+            active: _tool == _DrawTool.highlight,
+            onTap: () => setState(() {
+              _tool = _tool == _DrawTool.highlight ? _DrawTool.view : _DrawTool.highlight;
+              _showColorPicker = false;
+            }),
+          ),
+          const SizedBox(width: 8),
+          // Eraser
+          _ToolBtn(
+            icon: HugeIcon(icon: HugeIcons.strokeRoundedEraser, size: 20, color: Colors.white),
             active: _tool == _DrawTool.erase,
-            onTap: () => setState(() =>
-              _tool = _tool == _DrawTool.erase ? _DrawTool.view : _DrawTool.erase),
+            onTap: () => setState(() {
+              _tool = _tool == _DrawTool.erase ? _DrawTool.view : _DrawTool.erase;
+              _showColorPicker = false;
+            }),
           ),
           const SizedBox(width: 12),
           // Stroke width options
@@ -571,7 +608,7 @@ class _NotebookEditorScreenState extends State<NotebookEditorScreen> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: _width == w ? _kGold.withOpacity(0.2) : Colors.transparent,
+                  color: _width == w ? _kGold.withValues(alpha: 0.2) : Colors.transparent,
                 ),
                 child: Container(
                   width: w == 2.0 ? 2 : w == 4.0 ? 4 : 7,
@@ -585,24 +622,74 @@ class _NotebookEditorScreenState extends State<NotebookEditorScreen> {
             ),
             const SizedBox(width: 4),
           ],
-          const SizedBox(width: 4),
-          // Color swatches
-          for (final c in [Colors.black, Colors.blue, Colors.red, Colors.green]) ...[
+          const SizedBox(width: 8),
+          // Color indicator button
+          GestureDetector(
+            onTap: () => setState(() => _showColorPicker = !_showColorPicker),
+            child: Container(
+              width: 26, height: 26,
+              decoration: BoxDecoration(
+                color: activeColor,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: _showColorPicker ? _kGold : Colors.white54,
+                  width: 2,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Color picker popup ────────────────────────────────────────────────────
+  Widget _buildColorPicker() {
+    final penColors = [Colors.black, Colors.white, Colors.blue, Colors.red, Colors.green, Colors.orange];
+    final highlightColors = [
+      const Color(0xFFFFEB3B), // yellow
+      const Color(0xFF69F0AE), // green
+      const Color(0xFF40C4FF), // blue
+      const Color(0xFFFF80AB), // pink
+      const Color(0xFFFFAB40), // orange
+    ];
+    final colors = _tool == _DrawTool.highlight ? highlightColors : penColors;
+    final current = _tool == _DrawTool.highlight ? _highlightColor : _color;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: _kMaroonDark.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(40),
+        boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 10, offset: Offset(0, 3))],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final c in colors) ...[
             GestureDetector(
-              onTap: () => setState(() { _color = c; _tool = _DrawTool.pen; }),
+              onTap: () => setState(() {
+                if (_tool == _DrawTool.highlight) {
+                  _highlightColor = c;
+                } else {
+                  _color = c;
+                  if (_tool == _DrawTool.view) _tool = _DrawTool.pen;
+                }
+                _showColorPicker = false;
+              }),
               child: Container(
-                width: 22, height: 22,
+                width: 24, height: 24,
                 decoration: BoxDecoration(
                   color: c,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: _color == c && _tool == _DrawTool.pen ? _kGold : Colors.white24,
+                    color: current == c ? _kGold : Colors.white24,
                     width: 2,
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
           ],
         ],
       ),

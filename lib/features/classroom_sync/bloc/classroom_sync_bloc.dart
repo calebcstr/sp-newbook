@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:path_provider/path_provider.dart';
 import '../../../shared/services/google_classroom_service.dart';
 import '../../../shared/services/sync_preferences_service.dart';
 import '../../../data/repositories/notebook_repository.dart';
@@ -108,6 +109,11 @@ class ClassroomSyncBloc extends Bloc<ClassroomSyncEvent, ClassroomSyncState> {
 
     if (selected.isEmpty) return;
 
+    // ── Ensure base export folders exist ─────────────────────────────────────
+    final appDir = await getApplicationDocumentsDirectory();
+    await Directory('${appDir.path}/exported_notebooks').create(recursive: true);
+    await Directory('${appDir.path}/exported_pdfs').create(recursive: true);
+
     int createdNotebooks = 0;
     int importedDocuments = 0;
     int failedDownloads = 0;
@@ -181,7 +187,7 @@ class ClassroomSyncBloc extends Bloc<ClassroomSyncEvent, ClassroomSyncState> {
                 'Restoring "${mat.title}" (${j + 1}/${materials.length})…',
           ));
 
-          final localPath = await _service.downloadAsPdf(mat);
+          final localPath = await _service.downloadAsPdf(mat, course.name);
           if (localPath != null) {
             await _documentRepo.updateLocalPath(existing.id, localPath);
             importedDocuments++;
@@ -200,7 +206,7 @@ class ClassroomSyncBloc extends Bloc<ClassroomSyncEvent, ClassroomSyncState> {
               'Downloading "${mat.title}" (${j + 1}/${materials.length})…',
         ));
 
-        final localPath = await _service.downloadAsPdf(mat);
+        final localPath = await _service.downloadAsPdf(mat, course.name);
 
         if (localPath != null) {
           await _documentRepo.createDocument(

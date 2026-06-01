@@ -45,10 +45,12 @@ class DocumentRepository {
   Future<String> resolveLocalPath(String stored) async {
     if (stored.isEmpty) return stored;
     final dir = await getApplicationDocumentsDirectory();
-    // Legacy absolute path or any absolute path: extract just the filename
-    // so it resolves correctly in the current container.
-    final filename = stored.contains('/') ? stored.split('/').last : stored;
-    return '${dir.path}/$filename';
+    // Legacy: absolute path stored — keep only the filename to re-anchor it.
+    if (stored.startsWith('/')) {
+      return '${dir.path}/${stored.split('/').last}';
+    }
+    // Relative path (e.g. "CourseName/filename.pdf" or just "filename.pdf")
+    return '${dir.path}/$stored';
   }
 
   // ── Create ────────────────────────────────────────────────────────────────
@@ -123,12 +125,18 @@ class DocumentRepository {
 
   // ── Duplicate ─────────────────────────────────────────────────────────────
   Future<DocumentModel> duplicateDocument(DocumentModel source) async {
+    // Resolve to an absolute path so createDocument treats it as a new file
+    // to copy (its copy-on-absolute-path logic gives it a fresh UUID filename).
+    final absolutePath = source.localPath.isNotEmpty
+        ? await resolveLocalPath(source.localPath)
+        : '';
     return createDocument(
       userId: source.userId,
       title: '${source.title} (Copy)',
-      localPath: source.localPath,
+      localPath: absolutePath,
       folderName: source.folderName,
       courseId: source.courseId,
+      courseName: source.courseName,
     );
   }
 

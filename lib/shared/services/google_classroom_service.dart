@@ -165,20 +165,29 @@ class GoogleClassroomService {
   // ── Allowed MIME types ────────────────────────────────────────────────────
 
   /// Only these formats are imported — everything else (images, videos,
-  /// zip files, slides, sheets, etc.) is silently skipped.
+  /// zip files, sheets, etc.) is silently skipped.
   static const _kAllowedMimeTypes = {
-    'application/pdf',                                                      // native PDF
-    'application/vnd.google-apps.document',                                 // Google Docs
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
-    'application/msword',                                                   // legacy .doc
+    'application/pdf',                                                                 // native PDF
+    'application/vnd.google-apps.document',                                            // Google Docs
+    'application/vnd.google-apps.presentation',                                        // Google Slides
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',         // .docx
+    'application/msword',                                                              // legacy .doc
+  };
+
+  // Word MIME types require a Drive copy-and-convert step (export() only works
+  // on Google Workspace files, not binary Office uploads)
+  static const _kWordMimeTypes = {
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/msword',
   };
 
   // ── Download ──────────────────────────────────────────────────────────────
 
-  /// Downloads [material] from Drive as a PDF.
-  /// Returns the local file path on success, null if the file type is not
-  /// supported or the file could not be accessed.
-  Future<String?> downloadAsPdf(ClassroomMaterial material) async {
+  /// Downloads [material] from Drive as a PDF into a per-course subfolder.
+  /// Returns a relative path like `CourseName/filename.pdf` on success,
+  /// or null if the file type is not supported or cannot be accessed.
+  Future<String?> downloadAsPdf(
+      ClassroomMaterial material, String courseFolderName) async {
     final client = await _getAuthClient();
     try {
       final driveApi = gd.DriveApi(client);
@@ -194,25 +203,55 @@ class GoogleClassroomService {
       // 2. Skip anything that is not a supported document format
       if (!_kAllowedMimeTypes.contains(mimeType)) return null;
 
-      final dir = await getApplicationDocumentsDirectory();
+      final appDir = await getApplicationDocumentsDirectory();
+      final safeFolder =
+          courseFolderName.replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]'), '_');
       final safeName =
           material.title.replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]'), '_');
-      final filePath = '${dir.path}/$safeName.pdf';
 
-      final filename = '$safeName.pdf';
+      // Create the per-course directory if it doesn't exist
+      final courseDir = Directory('${appDir.path}/$safeFolder');
+      await courseDir.create(recursive: true);
+
+      final filePath = '${courseDir.path}/$safeName.pdf';
+      final relativePath = '$safeFolder/$safeName.pdf';
 
       // 3. Download strategy per MIME type
       if (mimeType == 'application/pdf') {
-        // Native PDF — download the file bytes directly
         final obj = await driveApi.files.get(
           material.driveFileId,
           downloadOptions: gd.DownloadOptions.fullMedia,
         );
         await _writeMedia(obj as gd.Media, filePath);
-        return filename; // return filename only, not full path
+        return relativePath;
       }
 
-      // Google Docs + Word documents — export as PDF via Drive
+      // .docx / .doc — copy to Google Docs format, export as PDF, delete copy
+      if (_kWordMimeTypes.contains(mimeType)) {
+        String? copyId;
+        try {
+          final copy = await driveApi.files.copy(
+            gd.File(mimeType: 'application/vnd.google-apps.document'),
+            material.driveFileId,
+          );
+          copyId = copy.id!;
+          final obj = await driveApi.files.export(
+            copyId,
+            'application/pdf',
+            downloadOptions: gd.DownloadOptions.fullMedia,
+          );
+          await _writeMedia(obj as gd.Media, filePath);
+          return relativePath;
+        } catch (_) {
+          return null;
+        } finally {
+          if (copyId != null) {
+            try { await driveApi.files.delete(copyId); } catch (_) {}
+          }
+        }
+      }
+
+      // Google Docs + Slides — export as PDF directly
       try {
         final obj = await driveApi.files.export(
           material.driveFileId,
@@ -220,10 +259,8 @@ class GoogleClassroomService {
           downloadOptions: gd.DownloadOptions.fullMedia,
         );
         await _writeMedia(obj as gd.Media, filePath);
-        return filename; // return filename only, not full path
+        return relativePath;
       } catch (_) {
-        // .docx/.doc files that were uploaded natively (not converted to
-        // Google Docs) cannot be exported — skip them silently.
         return null;
       }
     } catch (_) {

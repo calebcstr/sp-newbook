@@ -3,11 +3,14 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
+import 'package:hugeicons/hugeicons.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import '../../../../data/models/document_model.dart';
 import '../../../../data/repositories/document_repository.dart';
@@ -16,6 +19,7 @@ import '../../../../data/repositories/document_repository.dart';
 const _kMaroon     = Color(0xFF7B1A1A);
 const _kMaroonDark = Color(0xFF5C1212);
 const _kGold       = Color(0xFFD4A847);
+const _kOffWhite   = Color(0xFFF2F0EF);
 
 // ── Fixed logical page size (A4 ratio, same as notebook) ──────────────────────
 const double _kPageW = 800.0;
@@ -93,6 +97,9 @@ class _StrokePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter old) => true;
 }
 
+// ── Draw tool ─────────────────────────────────────────────────────────────────
+enum _DrawTool { view, pen, highlight, erase }
+
 // ── Screen ────────────────────────────────────────────────────────────────────
 class DocumentViewerScreen extends StatefulWidget {
   final DocumentModel document;
@@ -109,10 +116,12 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
   final _repaintKey = GlobalKey();
 
   // ── Annotation state ──────────────────────────────────────────────────────
-  bool   _annotationMode = false;
-  bool   _erase  = false;
+  bool       _showToolbar = false;
+  _DrawTool  _tool = _DrawTool.view;
   Color  _color  = Colors.red;
+  Color  _highlightColor = const Color(0xFFFFEB3B);
   double _width  = 4.0;
+  bool   _showColorPicker = false;
   bool   _isSaving = false;
   Timer? _autoSaveTimer;
 
@@ -188,8 +197,8 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
   void _onPointerDown(PointerDownEvent e, Size v) {
     _pointers[e.pointer] = e.localPosition;
 
-    if (_pointers.length == 1 && _annotationMode && _isStylus(e)) {
-      // Stylus in annotation mode → start a stroke.
+    if (_pointers.length == 1 && _tool != _DrawTool.view && _isStylus(e)) {
+      // Stylus with active tool → start a stroke.
       // Flipping the Apple Pencil forces erase regardless of selected tool.
       final forceErase = e.kind == PointerDeviceKind.invertedStylus;
       final p = _toPage(e.localPosition);
@@ -197,9 +206,11 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
         setState(() {
           _currentStroke = DocStroke(
             points: [p],
-            color: _color,
-            width: _width,
-            erase: forceErase || _erase,
+            color: _tool == _DrawTool.highlight
+                ? _highlightColor.withValues(alpha: 0.4)
+                : _color,
+            width: _tool == _DrawTool.highlight ? _width * 4 : _width,
+            erase: forceErase || _tool == _DrawTool.erase,
           );
         });
       }
@@ -218,7 +229,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
     _pointers[e.pointer] = e.localPosition;
 
     if (_pointers.length == 1) {
-      if (_isStylus(e) && _annotationMode && _currentStroke != null) {
+      if (_isStylus(e) && _tool != _DrawTool.view && _currentStroke != null) {
         // Stylus annotating
         final p = _toPage(e.localPosition);
         setState(() => _currentStroke!.points.add(p));
@@ -299,50 +310,77 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
   }
 
   // ── Delete ────────────────────────────────────────────────────────────────
-  Future<void> _confirmDelete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete document?'),
-        content: Text(
-            '"${widget.document.title}" and all its annotations will be permanently deleted.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    _autoSaveTimer?.cancel();
-    await _repository.deleteDocument(widget.document);
-    if (mounted) Navigator.pop(context);
-  }
 
   // ── Export ────────────────────────────────────────────────────────────────
+  Future<Uint8List?> _renderStrokesToPng(List<DocStroke> strokes) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(
+      recorder,
+      const Rect.fromLTWH(0, 0, _kPageW, _kPageH),
+    );
+    _StrokePainter(strokes).paint(canvas, const Size(_kPageW, _kPageH));
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(_kPageW.toInt(), _kPageH.toInt());
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    return byteData?.buffer.asUint8List();
+  }
+
   Future<void> _export() async {
-    final boundary =
-        _repaintKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-    if (boundary == null) return;
-    final image = await boundary.toImage(pixelRatio: 2);
-    final bytes =
-        (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
-    final dir  = await getApplicationDocumentsDirectory();
-    final file = File(
-        '${dir.path}/${widget.document.title}_annotated_p${_currentPage + 1}.png');
-    await file.writeAsBytes(bytes);
+    await _save();
+
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Exported to ${file.path}'),
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Exporting annotated PDF…'),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: Colors.green,
+        duration: Duration(seconds: 2),
       ));
+    }
+
+    try {
+      final pdfBytes = await File(_resolvedPath!).readAsBytes();
+      final sfDoc = sf.PdfDocument(inputBytes: pdfBytes);
+
+      for (int pageIndex = 0; pageIndex < _totalPages; pageIndex++) {
+        final strokeData = await _repository.loadAnnotations(widget.document.id, pageIndex);
+        if (strokeData.isEmpty) continue;
+
+        final strokes = strokeData.map((e) => DocStroke.fromJson(e)).toList();
+        final pngBytes = await _renderStrokesToPng(strokes);
+        if (pngBytes == null) continue;
+
+        final sfPage = sfDoc.pages[pageIndex];
+        sfPage.graphics.drawImage(
+          sf.PdfBitmap(pngBytes),
+          Rect.fromLTWH(0, 0, sfPage.size.width, sfPage.size.height),
+        );
+      }
+
+      final outBytes = Uint8List.fromList(sfDoc.saveSync());
+      sfDoc.dispose();
+
+      final dir = await getApplicationDocumentsDirectory();
+      final exportDir = Directory('${dir.path}/exported_pdfs');
+      await exportDir.create(recursive: true);
+
+      final outFile = File('${exportDir.path}/${widget.document.title}_annotated.pdf');
+      await outFile.writeAsBytes(outBytes);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Saved to ${outFile.path}'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.green,
+          duration: const Duration(seconds: 4),
+        ));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Export failed: $e'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.redAccent,
+        ));
+      }
     }
   }
 
@@ -406,7 +444,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
                 child: Stack(
                   children: [
                     // Dark surround
-                    Positioned.fill(child: Container(color: const Color(0xFF444444))),
+                    Positioned.fill(child: Container(color: _kOffWhite)),
 
                     // ── PDF page + annotation canvas ─────────────────────────
                     Positioned(
@@ -470,11 +508,17 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
                       ),
                     ),
 
-                    // ── Annotation toolbar (shown only in annotation mode) ──
-                    if (_annotationMode)
+                    // ── Annotation toolbar ──
+                    if (_showToolbar)
                       Positioned(
                         top: 12, left: 0, right: 0,
                         child: Center(child: _buildAnnotationToolbar()),
+                      ),
+                    // ── Color picker popup ──
+                    if (_showToolbar && _showColorPicker)
+                      Positioned(
+                        top: 68, left: 0, right: 0,
+                        child: Center(child: _buildColorPicker()),
                       ),
                   ],
                 ),
@@ -495,72 +539,91 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
         top: MediaQuery.of(context).padding.top,
         left: 8, right: 16, bottom: 8,
       ),
-      child: Row(
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          IconButton(
-            icon: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 28),
-            onPressed: () async {
-              _autoSaveTimer?.cancel();
-              await _save();
-              if (mounted) Navigator.pop(context);
-            },
-          ),
-          IconButton(
-            icon: Icon(
-              _isStarred ? Icons.star_rounded : Icons.star_border_rounded,
-              color: _isStarred ? _kGold : Colors.white,
-              size: 24,
-            ),
-            onPressed: () async {
-              setState(() => _isStarred = !_isStarred);
-              await _repository.toggleStar(widget.document);
-            },
-          ),
-          if (_isSaving)
-            const SizedBox(
-              width: 14, height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white54),
-            ),
-          const Spacer(),
-          Flexible(
+          // Title always centered
+          Padding(
+            padding: const EdgeInsets.only(left: 150, right: 150),
             child: Text(
               widget.document.title,
-              style: const TextStyle(
-                  color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+              style: GoogleFonts.dmSans(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w500),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
             ),
           ),
-          const Spacer(),
-          IconButton(
-            icon: const Icon(Icons.ios_share_rounded, color: Colors.white, size: 22),
-            onPressed: _export,
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 22),
-            tooltip: 'Delete document',
-            onPressed: _confirmDelete,
-          ),
-          IconButton(
-            icon: Icon(
-              _annotationMode ? Icons.edit_off_rounded : Icons.edit_rounded,
-              color: _annotationMode ? _kGold : Colors.white,
-              size: 22,
+          // Left buttons
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.chevron_left_rounded, size: 30, color: Colors.white),
+                  onPressed: () async {
+                    _autoSaveTimer?.cancel();
+                    await _save();
+                    if (mounted) Navigator.pop(context);
+                  },
+                ),
+                IconButton(
+                  icon: const HugeIcon(icon: HugeIcons.strokeRoundedDownload01, size: 30, color: Colors.white),
+                  onPressed: _export,
+                ),
+              ],
             ),
-            onPressed: () => setState(() => _annotationMode = !_annotationMode),
-            tooltip: _annotationMode ? 'Exit annotation' : 'Annotate',
           ),
-          if (_annotationMode)
-            IconButton(
-              icon: const Icon(Icons.undo_rounded, color: Colors.white, size: 22),
-              onPressed: () {
-                if (_strokes.isNotEmpty) {
-                  setState(() => _strokes.removeLast());
-                  _isDirty = true;
-                  _scheduleSave();
-                }
-              },
+          // Right buttons
+          Align(
+            alignment: Alignment.centerRight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_isSaving)
+                  const SizedBox(
+                    width: 14, height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white54),
+                  ),
+                IconButton(
+                  icon: Icon(
+                    _isStarred ? Icons.star_rounded : Icons.star_border_rounded,
+                    size: 30,
+                    color: Colors.white,
+                  ),
+                  onPressed: () async {
+                    final wasStarred = _isStarred;
+                    setState(() => _isStarred = !_isStarred);
+                    await _repository.toggleStar(
+                      widget.document.copyWith(isStarred: wasStarred),
+                    );
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.undo_rounded, color: Colors.white, size: 30),
+                  onPressed: () {
+                    if (_strokes.isNotEmpty) {
+                      setState(() => _strokes.removeLast());
+                      _isDirty = true;
+                      _scheduleSave();
+                    }
+                  },
+                ),
+                IconButton(
+                  icon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedPaintBoard,
+                    size: 30,
+                    color: _showToolbar ? _kGold : Colors.white,
+                  ),
+                  tooltip: _showToolbar ? 'Hide toolbar' : 'Show toolbar',
+                  onPressed: () => setState(() => _showToolbar = !_showToolbar),
+                ),
+              ],
             ),
+          ),
         ],
       ),
     );
@@ -568,6 +631,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
 
   // ── Annotation toolbar ────────────────────────────────────────────────────
   Widget _buildAnnotationToolbar() {
+    final activeColor = _tool == _DrawTool.highlight ? _highlightColor : _color;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
@@ -582,16 +646,32 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
         children: [
           // Pen
           _ToolBtn(
-            icon: Icons.edit_rounded,
-            active: !_erase,
-            onTap: () => setState(() => _erase = false),
+            icon: HugeIcon(icon: HugeIcons.strokeRoundedPencil, size: 20, color: Colors.white),
+            active: _tool == _DrawTool.pen,
+            onTap: () => setState(() {
+              _tool = _tool == _DrawTool.pen ? _DrawTool.view : _DrawTool.pen;
+              _showColorPicker = false;
+            }),
+          ),
+          const SizedBox(width: 8),
+          // Highlighter
+          _ToolBtn(
+            icon: HugeIcon(icon: HugeIcons.strokeRoundedHighlighter, size: 20, color: Colors.white),
+            active: _tool == _DrawTool.highlight,
+            onTap: () => setState(() {
+              _tool = _tool == _DrawTool.highlight ? _DrawTool.view : _DrawTool.highlight;
+              _showColorPicker = false;
+            }),
           ),
           const SizedBox(width: 8),
           // Eraser
           _ToolBtn(
-            icon: Icons.auto_fix_high_rounded,
-            active: _erase,
-            onTap: () => setState(() => _erase = true),
+            icon: HugeIcon(icon: HugeIcons.strokeRoundedEraser, size: 20, color: Colors.white),
+            active: _tool == _DrawTool.erase,
+            onTap: () => setState(() {
+              _tool = _tool == _DrawTool.erase ? _DrawTool.view : _DrawTool.erase;
+              _showColorPicker = false;
+            }),
           ),
           const SizedBox(width: 12),
           // Stroke widths
@@ -603,9 +683,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: _width == w
-                      ? _kGold.withValues(alpha: 0.2)
-                      : Colors.transparent,
+                  color: _width == w ? _kGold.withValues(alpha: 0.2) : Colors.transparent,
                 ),
                 child: Container(
                   width:  w == 2.0 ? 2 : w == 4.0 ? 4 : 7,
@@ -619,30 +697,74 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
             ),
             const SizedBox(width: 4),
           ],
-          const SizedBox(width: 4),
-          // Color swatches
-          for (final c in [
-            Colors.black,
-            Colors.blue,
-            Colors.red,
-            Colors.green,
-            Colors.yellow,
-          ]) ...[
+          const SizedBox(width: 8),
+          // Color indicator button
+          GestureDetector(
+            onTap: () => setState(() => _showColorPicker = !_showColorPicker),
+            child: Container(
+              width: 26, height: 26,
+              decoration: BoxDecoration(
+                color: activeColor,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: _showColorPicker ? _kGold : Colors.white54,
+                  width: 2,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Color picker popup ────────────────────────────────────────────────────
+  Widget _buildColorPicker() {
+    final penColors = [Colors.black, Colors.white, Colors.blue, Colors.red, Colors.green, Colors.orange];
+    final highlightColors = [
+      const Color(0xFFFFEB3B),
+      const Color(0xFF69F0AE),
+      const Color(0xFF40C4FF),
+      const Color(0xFFFF80AB),
+      const Color(0xFFFFAB40),
+    ];
+    final colors = _tool == _DrawTool.highlight ? highlightColors : penColors;
+    final current = _tool == _DrawTool.highlight ? _highlightColor : _color;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: _kMaroonDark.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(40),
+        boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 10, offset: Offset(0, 3))],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final c in colors) ...[
             GestureDetector(
-              onTap: () => setState(() { _color = c; _erase = false; }),
+              onTap: () => setState(() {
+                if (_tool == _DrawTool.highlight) {
+                  _highlightColor = c;
+                } else {
+                  _color = c;
+                  if (_tool == _DrawTool.view) _tool = _DrawTool.pen;
+                }
+                _showColorPicker = false;
+              }),
               child: Container(
-                width: 22, height: 22,
+                width: 24, height: 24,
                 decoration: BoxDecoration(
                   color: c,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: _color == c && !_erase ? _kGold : Colors.white24,
+                    color: current == c ? _kGold : Colors.white24,
                     width: 2,
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
           ],
         ],
       ),
@@ -709,7 +831,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
 
 // ── Tool button ───────────────────────────────────────────────────────────────
 class _ToolBtn extends StatelessWidget {
-  final IconData icon;
+  final Widget icon;
   final bool active;
   final VoidCallback onTap;
   const _ToolBtn({required this.icon, required this.active, required this.onTap});
@@ -726,11 +848,7 @@ class _ToolBtn extends StatelessWidget {
               : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Icon(
-          icon,
-          color: active ? const Color(0xFFD4A847) : Colors.white,
-          size: 20,
-        ),
+        child: icon,
       ),
     );
   }

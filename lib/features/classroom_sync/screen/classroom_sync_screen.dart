@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../../../shared/services/google_classroom_service.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
@@ -13,6 +14,13 @@ const _kOlive      = Color(0xFF6B7A2A);
 const _kGold       = Color(0xFFD4A847);
 const _kCream      = Color(0xFFF5EDD6);
 const _kCreamy     = Color(0xFFEADDBB);
+
+// ── Text style helpers ────────────────────────────────────────────────────────
+TextStyle _title(double size, {Color color = _kCream, FontWeight weight = FontWeight.bold}) =>
+    GoogleFonts.hedvigLettersSerif(color: color, fontSize: size, fontWeight: weight);
+
+TextStyle _body(double size, {Color? color, FontWeight weight = FontWeight.w400}) =>
+    GoogleFonts.dmSans(color: color ?? _kCreamy, fontSize: size, fontWeight: weight);
 
 class ClassroomSyncScreen extends StatelessWidget {
   final String userId;
@@ -78,8 +86,7 @@ class _SyncView extends StatelessWidget {
           children: [
             const CircularProgressIndicator(color: _kGold),
             const SizedBox(height: 20),
-            Text(message,
-                style: const TextStyle(color: _kCreamy, fontSize: 16)),
+            Text(message, style: _body(16)),
           ],
         ),
       );
@@ -122,10 +129,7 @@ class _CourseSelectionView extends StatelessWidget {
                   isInitialSync
                       ? 'Welcome! Select your classrooms'
                       : 'Sync Google Classroom',
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700),
+                  style: _title(30),
                 ),
               ),
             ],
@@ -133,12 +137,11 @@ class _CourseSelectionView extends StatelessWidget {
         ),
 
         // ── Subtitle ──────────────────────────────────────────────────────
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, 4),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
           child: Text(
             'Select classrooms to sync',
-            style: TextStyle(
-                color: _kCream, fontSize: 16, fontWeight: FontWeight.w600),
+            style: _body(18, color: _kCream, weight: FontWeight.w600),
           ),
         ),
         Padding(
@@ -146,8 +149,7 @@ class _CourseSelectionView extends StatelessWidget {
           child: Text(
             'A notebook and document folder will be created for each '
             'selected classroom. PDF materials will be imported automatically.',
-            style: TextStyle(
-                color: _kCreamy.withValues(alpha: 0.8), fontSize: 13),
+            style: _body(13, color: _kCreamy.withValues(alpha: 0.8)),
           ),
         ),
 
@@ -158,22 +160,18 @@ class _CourseSelectionView extends StatelessWidget {
             children: [
               TextButton(
                 onPressed: () => bloc.add(ClassroomSyncSelectAll()),
-                child: const Text('Select all',
-                    style: TextStyle(color: _kGold, fontSize: 13)),
+                child: Text('Select all', style: _body(13, color: _kGold)),
               ),
               const SizedBox(width: 4),
               TextButton(
                 onPressed: () => bloc.add(ClassroomSyncDeselectAll()),
                 child: Text('Deselect all',
-                    style: TextStyle(
-                        color: _kCreamy.withValues(alpha: 0.7),
-                        fontSize: 13)),
+                    style: _body(13, color: _kCreamy.withValues(alpha: 0.7))),
               ),
               const Spacer(),
               Text(
                 '${state.selectedIds.length} selected',
-                style: TextStyle(
-                    color: _kCreamy.withValues(alpha: 0.6), fontSize: 13),
+                style: _body(13, color: _kCreamy.withValues(alpha: 0.6)),
               ),
             ],
           ),
@@ -194,31 +192,39 @@ class _CourseSelectionView extends StatelessWidget {
                       Icon(Icons.school_outlined,
                           size: 56, color: _kGold.withValues(alpha: 0.4)),
                       const SizedBox(height: 12),
-                      const Text('No active classrooms found.',
-                          style:
-                              TextStyle(color: _kCreamy, fontSize: 15)),
+                      Text('No active classrooms found.',
+                          style: _body(15)),
                       const SizedBox(height: 6),
                       Text(
                         'Make sure you are enrolled in active\ncourses on Google Classroom.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                            color: _kCreamy.withValues(alpha: 0.6),
-                            fontSize: 13),
+                        style: _body(13, color: _kCreamy.withValues(alpha: 0.6)),
                       ),
                     ],
                   ),
                 )
-              : ListView.builder(
-                  padding:
-                      const EdgeInsets.fromLTRB(16, 8, 16, 100),
-                  itemCount: state.courses.length,
-                  itemBuilder: (_, i) {
-                    final course = state.courses[i];
-                    return _CourseRow(
-                      course: course,
-                      selected: state.selectedIds.contains(course.id),
-                      onToggle: () =>
-                          bloc.add(ClassroomSyncToggleCourse(course.id)),
+              : OrientationBuilder(
+                  builder: (context, orientation) {
+                    final crossAxisCount =
+                        orientation == Orientation.portrait ? 2 : 3;
+                    return GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: crossAxisCount,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        childAspectRatio: 2.2,
+                      ),
+                      itemCount: state.courses.length,
+                      itemBuilder: (_, i) {
+                        final course = state.courses[i];
+                        return _CourseRow(
+                          course: course,
+                          selected: state.selectedIds.contains(course.id),
+                          onToggle: () =>
+                              bloc.add(ClassroomSyncToggleCourse(course.id)),
+                        );
+                      },
                     );
                   },
                 ),
@@ -248,10 +254,7 @@ class _CourseSelectionView extends StatelessWidget {
                 },
                 child: Text(
                   'Skip for now',
-                  style: TextStyle(
-                    color: _kCreamy.withValues(alpha: 0.6),
-                    fontSize: 14,
-                  ),
+                  style: _body(14, color: _kCreamy.withValues(alpha: 0.6)),
                 ),
               ),
             ),
@@ -278,17 +281,14 @@ class _CourseRow extends StatelessWidget {
       onTap: onToggle,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 5),
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: selected
               ? _kOlive.withValues(alpha: 0.25)
               : _kMaroonDark.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: selected
-                ? _kGold.withValues(alpha: 0.6)
-                : Colors.white12,
+            color: selected ? _kGold.withValues(alpha: 0.6) : Colors.white12,
             width: 1.2,
           ),
         ),
@@ -316,24 +316,17 @@ class _CourseRow extends StatelessWidget {
                 children: [
                   Text(
                     course.name,
-                    style: const TextStyle(
-                        color: _kCream,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600),
+                    style: _body(18, color: _kCream, weight: FontWeight.w600),
                   ),
-                  if (course.section != null &&
-                      course.section!.isNotEmpty)
+                  if (course.section != null && course.section!.isNotEmpty)
                     Text(
                       course.section!,
-                      style: TextStyle(
-                          color: _kCreamy.withValues(alpha: 0.7),
-                          fontSize: 12),
+                      style: _body(13, color: _kCreamy.withValues(alpha: 0.7)),
                     ),
                 ],
               ),
             ),
-            const Icon(Icons.school_outlined,
-                color: _kGold, size: 18),
+            const Icon(Icons.school_outlined, color: _kGold, size: 18),
           ],
         ),
       ),
@@ -363,8 +356,7 @@ class _SyncButton extends StatelessWidget {
         child: ElevatedButton(
           style: ElevatedButton.styleFrom(
             backgroundColor: enabled ? _kGold : Colors.white12,
-            foregroundColor:
-                enabled ? _kMaroon : Colors.white38,
+            foregroundColor: enabled ? _kMaroon : Colors.white38,
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12)),
             elevation: enabled ? 2 : 0,
@@ -378,8 +370,7 @@ class _SyncButton extends StatelessWidget {
             enabled
                 ? 'Sync $count Classroom${count == 1 ? '' : 's'}'
                 : 'Select at least one classroom',
-            style: const TextStyle(
-                fontSize: 15, fontWeight: FontWeight.w700),
+            style: _body(15, weight: FontWeight.w700),
           ),
         ),
       ),
@@ -405,13 +396,7 @@ class _ProgressView extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Syncing…',
-            style: TextStyle(
-                color: _kCream,
-                fontSize: 26,
-                fontWeight: FontWeight.w800),
-          ),
+          Text('Syncing…', style: _title(26, weight: FontWeight.w800)),
           const SizedBox(height: 32),
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
@@ -425,8 +410,7 @@ class _ProgressView extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             'Course ${state.completedCourses + 1} of ${state.totalCourses}',
-            style: TextStyle(
-                color: _kCreamy.withValues(alpha: 0.7), fontSize: 13),
+            style: _body(13, color: _kCreamy.withValues(alpha: 0.7)),
           ),
           const SizedBox(height: 32),
           Container(
@@ -441,16 +425,12 @@ class _ProgressView extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.school_rounded,
-                        color: _kGold, size: 18),
+                    const Icon(Icons.school_rounded, color: _kGold, size: 18),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         state.currentCourseName,
-                        style: const TextStyle(
-                            color: _kCream,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600),
+                        style: _body(15, color: _kCream, weight: FontWeight.w600),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -469,9 +449,7 @@ class _ProgressView extends StatelessWidget {
                     Expanded(
                       child: Text(
                         state.activity,
-                        style: TextStyle(
-                            color: _kCreamy.withValues(alpha: 0.8),
-                            fontSize: 13),
+                        style: _body(13, color: _kCreamy.withValues(alpha: 0.8)),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -516,13 +494,7 @@ class _CompleteView extends StatelessWidget {
                     color: Colors.white, size: 24),
               ),
               const SizedBox(width: 14),
-              const Text(
-                'Sync complete!',
-                style: TextStyle(
-                    color: _kCream,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800),
-              ),
+              Text('Sync complete!', style: _title(26, weight: FontWeight.w800)),
             ],
           ),
           const SizedBox(height: 32),
@@ -557,7 +529,6 @@ class _CompleteView extends StatelessWidget {
               ),
               onPressed: () {
                 if (isInitialSync) {
-                  // Navigate to home, replacing the entire stack
                   final authState = context.read<AuthBloc>().state;
                   if (authState is AuthAuthenticated) {
                     Navigator.of(context).pushReplacement(
@@ -571,9 +542,9 @@ class _CompleteView extends StatelessWidget {
                 }
               },
               child: Text(
-                  isInitialSync ? 'Get Started' : 'Done',
-                  style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w700)),
+                isInitialSync ? 'Get Started' : 'Done',
+                style: _body(15, weight: FontWeight.w700),
+              ),
             ),
           ),
         ],
@@ -604,16 +575,11 @@ class _StatRow extends StatelessWidget {
           Icon(icon, color: _kGold, size: 20),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(label,
-                style:
-                    const TextStyle(color: _kCreamy, fontSize: 15)),
+            child: Text(label, style: _body(15)),
           ),
           Text(
             value,
-            style: TextStyle(
-                color: valueColor,
-                fontSize: 18,
-                fontWeight: FontWeight.w700),
+            style: _body(18, color: valueColor, weight: FontWeight.w700),
           ),
         ],
       ),
@@ -643,17 +609,12 @@ class _ErrorView extends StatelessWidget {
           const Icon(Icons.error_outline_rounded,
               color: Colors.redAccent, size: 56),
           const SizedBox(height: 16),
-          const Text('Sync failed',
-              style: TextStyle(
-                  color: _kCream,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700)),
+          Text('Sync failed', style: _title(22)),
           const SizedBox(height: 12),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: TextStyle(
-                color: _kCreamy.withValues(alpha: 0.8), fontSize: 14),
+            style: _body(14, color: _kCreamy.withValues(alpha: 0.8)),
           ),
           const SizedBox(height: 32),
           Row(
@@ -668,7 +629,6 @@ class _ErrorView extends StatelessWidget {
                 ),
                 onPressed: () {
                   if (isInitialSync) {
-                    // Skip sync and go straight to home
                     final authState = context.read<AuthBloc>().state;
                     if (authState is AuthAuthenticated) {
                       Navigator.of(context).pushReplacement(
@@ -681,7 +641,8 @@ class _ErrorView extends StatelessWidget {
                     Navigator.pop(context);
                   }
                 },
-                child: Text(isInitialSync ? 'Skip' : 'Go back'),
+                child: Text(isInitialSync ? 'Skip' : 'Go back',
+                    style: _body(14)),
               ),
               const SizedBox(width: 12),
               ElevatedButton(
@@ -694,8 +655,8 @@ class _ErrorView extends StatelessWidget {
                 onPressed: () => context
                     .read<ClassroomSyncBloc>()
                     .add(ClassroomSyncLoadCourses(userId: userId)),
-                child: const Text('Try again',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                child: Text('Try again',
+                    style: _body(14, weight: FontWeight.w700)),
               ),
             ],
           ),
