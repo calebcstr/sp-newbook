@@ -1,17 +1,7 @@
-# newbook
+# NewBook: A Mobile Digital Notebook with Google Classroom Integration
+Authors: Han Caleb D. Castro and Carl Angelo G. Angcana
 
-A new Flutter project.
+Students at the University of the Philippines Los Baños (UPLB) lack a dedicated digital tool that integrates stylus-based note-taking with Google Classroom (GC), the university's primary course platform. Existing applications offer strong annotation capabilities but require manual import of course materials, creating unnecessary workflow fragmentation. This paper presents NewBook, an iOS application developed using Flutter that combines free-form stylus note-taking, PDF annotation, and automated Google Classroom synchronization in a single platform. NewBook provides a Notebook editor for blank-canvas handwriting and a Document editor for PDF annotation, both sharing a common Toolbox interface. Course materials are automatically retrieved from Google Classroom via the GC and Google Drive APIs, with corresponding notebook instances generated per course. The system was evaluated with fifteen (15) UPLB students using the System Usability Scale (SUS) and open-ended survey questions. Results yielded a mean SUS score of 88.33, classified as "Excellent" per the SUS adjective rating scale and significantly above the industry average of approximately 68. Qualitative feedback identified GC synchronization as the most valued feature, cited by thirteen out of fifteen respondents, with minor areas for improvement in UI design, annotation tools, and file type support. These results affirm that NewBook provides a usable foundation for integrated digital note-taking in higher education.
 
-## Getting Started
+Keywords: UPLB, Flutter, Google Classroom, iOS, Integration, Google API
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
